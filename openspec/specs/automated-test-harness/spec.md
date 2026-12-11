@@ -1,7 +1,7 @@
 # automated-test-harness Specification
 
 ## Purpose
-Establish a reproducible, headless automated test harness (Karma + Jasmine) that pins the
+Establish a reproducible, headless automated test harness (Vitest via `@angular/build:unit-test`) that pins the
 application's current observable behaviour to guard against regressions. It defines how the suite
 runs identically for developers and CI, enforces a minimum coverage threshold, maintains an
 auditable mapping from every OpenSpec capability requirement to its covering test(s), and gates
@@ -10,26 +10,25 @@ deployment so unverified changes cannot reach GitHub Pages.
 ### Requirement: Reproducible headless test execution
 
 The project SHALL provide a single, reproducible command that runs the entire unit/integration test suite
-headlessly and non-interactively, usable identically by developers and by CI. The Karma configuration
-SHALL define a `ChromeHeadlessNoSandbox` launcher (Chrome/Chromium with `--no-sandbox`, `--headless`, and
-`--disable-gpu`) and SHALL honor the `CHROME_BIN` environment variable so environments providing only
-Chromium can run the suite.
+headlessly and non-interactively, usable identically by developers and by CI. The suite SHALL run on
+Vitest in a Node.js `jsdom` environment (configured in `vitest.config.mts`), so no Chrome/Chromium binary
+is required on developer machines or CI runners.
 
 #### Scenario: Running the suite headlessly
-- **WHEN** the CI test command (e.g. `ng test --watch=false --code-coverage --browsers=ChromeHeadlessNoSandbox`) is executed
+- **WHEN** the CI test command (`ng test --watch=false --coverage`) is executed
 - **THEN** the suite SHALL run once to completion without a watch loop, without opening an interactive browser window, and exit non-zero if any test fails
 
-#### Scenario: Chromium-only environment
-- **WHEN** the suite runs in an environment where `CHROME_BIN` points to a Chromium binary
-- **THEN** the headless launcher SHALL use that binary with `--no-sandbox` and complete the run
+#### Scenario: Environment without a browser
+- **WHEN** the suite runs in an environment without any Chrome/Chromium installation
+- **THEN** it SHALL still complete the run using the `jsdom` environment
 
 #### Scenario: Local interactive default preserved
 - **WHEN** a developer runs the default `npm test` (`ng test`)
-- **THEN** the existing interactive watch-mode behavior SHALL remain available (the headless launcher is additive, not a replacement)
+- **THEN** the interactive watch-mode behavior SHALL remain available
 
 ### Requirement: Enforced minimum coverage threshold
 
-The Karma coverage reporter SHALL be active during CI runs and SHALL enforce a global minimum coverage of
+The Vitest V8 coverage provider SHALL be active during CI runs and SHALL enforce a global minimum coverage of
 at least 70% for statements, lines, functions, and branches. A run whose coverage falls below the
 threshold SHALL fail.
 
@@ -78,7 +77,7 @@ tested deterministically without real network, real audio, or real timers.
 
 #### Scenario: Deterministic async testing
 - **WHEN** code paths use audio events, `setTimeout`, or RxJS timers
-- **THEN** the tests SHALL drive them deterministically (e.g. `fakeAsync`/`tick`, jasmine clock, fake audio/`fetch`) rather than waiting on wall-clock time or the network
+- **THEN** the tests SHALL drive them deterministically (e.g. Vitest fake timers, fake audio/`fetch`) rather than waiting on wall-clock time or the network
 
 ### Requirement: CI test gate blocks unverified deployment
 

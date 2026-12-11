@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Directive, Input } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -19,8 +20,10 @@ import { makeButton, makeFullConfig, makeIButtonGroup } from '../../testing/fixt
   standalone: false,
 })
 class StubContextMenuTriggerDirective {
-  @Input() contextMenuTrigger: unknown;
-  @Input() menuContext: IButton | undefined;
+  @Input()
+  contextMenuTrigger: unknown;
+  @Input()
+  menuContext: IButton | undefined;
 }
 
 // Capability: audio-playback (audio-control UI integrated with the real AudioService).
@@ -28,20 +31,23 @@ describe('AudioControlComponent', () => {
   let fixture: ComponentFixture<AudioControlComponent>;
   let component: AudioControlComponent;
   let audioService: AudioService;
-  let configService: jasmine.SpyObj<ConfigService>;
-  let audioCtl: { created: FakeAudio[]; restore: () => void };
+  let configService: MockedObject<ConfigService>;
+  let audioCtl: {
+    created: FakeAudio[];
+    restore: () => void;
+  };
 
   function setup(configValue = makeFullConfig()) {
     audioCtl = installFakeAudio();
     installGtagSpy();
 
-    const clickSpy = jasmine.createSpyObj<ClickService>('ClickService', [
-      'StepClicks',
-      'GetClicks',
-    ]);
-    configService = jasmine.createSpyObj<ConfigService>('ConfigService', [], {
+    const clickSpy = {
+      StepClicks: vi.fn().mockName('ClickService.StepClicks'),
+      GetClicks: vi.fn().mockName('ClickService.GetClicks'),
+    };
+    configService = {
       config: configValue,
-    });
+    } as unknown as MockedObject<ConfigService>;
 
     TestBed.configureTestingModule({
       declarations: [AudioControlComponent, StubContextMenuTriggerDirective],
@@ -102,7 +108,7 @@ describe('AudioControlComponent', () => {
     it('Scenario: Querying queue state — shuffle shown only when the queue is empty', () => {
       setup();
       fixture.detectChanges();
-      expect(audioService.isEmpty()).toBeTrue();
+      expect(audioService.isEmpty()).toBe(true);
       expect(fixture.debugElement.query(By.css('.bi-collection-play'))).not.toBeNull();
 
       audioService.add(makeButton());
@@ -140,7 +146,7 @@ describe('AudioControlComponent', () => {
       const trash = fixture.debugElement.query(By.css('.bi-trash3')).nativeElement as HTMLElement;
       trash.click();
 
-      expect(audioService.isEmpty()).toBeTrue();
+      expect(audioService.isEmpty()).toBe(true);
     });
   });
 
@@ -189,7 +195,7 @@ describe('AudioControlComponent', () => {
       fixture.detectChanges();
 
       // Deterministic RNG so the test is reproducible; we never assert order.
-      spyOn(random, 'int').and.returnValue(0);
+      vi.spyOn(random, 'int').mockReturnValue(0);
 
       component.OnShuffleClick();
 
@@ -204,7 +210,7 @@ describe('AudioControlComponent', () => {
       setup(makeFullConfig({ buttonGroups: undefined }));
       fixture.detectChanges();
       component.OnShuffleClick();
-      expect(audioService.isEmpty()).toBeTrue();
+      expect(audioService.isEmpty()).toBe(true);
     });
   });
 });

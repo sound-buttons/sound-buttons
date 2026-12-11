@@ -1,0 +1,20 @@
+// Fade the menu in on open and out on close; keep in sync with
+// ContextMenuComponent.FADE_DURATION_MS.
+$fade-duration: 250ms;
+
+:host {
+  display: block;
+  opacity: 1;
+  transition: opacity $fade-duration;
+  animation: context-menu-fade-in $fade-duration;
+}
+
+:host(.context-menu-exit) {
+  opacity: 0;
+}
+
+@keyframes context-menu-fade-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -4,6 +4,6 @@ import { TOASTR_CONFIG } from './app.module';
 describe('Default Toastr configuration', () => {
   it('positions toasts bottom-center with no auto-timeout', () => {
     expect(TOASTR_CONFIG.positionClass).toBe('toast-bottom-center');
-    expect(TOASTR_CONFIG.disableTimeOut).toBeTrue();
+    expect(TOASTR_CONFIG.disableTimeOut).toBe(true);
   });
 });

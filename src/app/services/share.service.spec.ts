@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { ShareService } from './share.service';
@@ -10,19 +11,26 @@ import { spyClipboard, spyWindowOpen } from '../../testing/fakes';
 // Capabilities: sharing, right-click-context-menu — link generation & social sharing.
 describe('ShareService', () => {
   let service: ShareService;
-  let dialog: jasmine.SpyObj<DialogService>;
-  let config: { config: unknown; name: string };
-  let clipboard: jasmine.Spy;
-  let openSpy: jasmine.Spy;
+  let dialog: MockedObject<DialogService>;
+  let config: {
+    config: unknown;
+    name: string;
+  };
+  let clipboard: Mock;
+  let openSpy: Mock;
   const ORIGIN = 'https://sound-buttons.test';
 
   beforeEach(() => {
     clipboard = spyClipboard();
     openSpy = spyWindowOpen();
-    dialog = jasmine.createSpyObj<DialogService>('DialogService', ['toastSuccess']);
+    dialog = {
+      toastSuccess: vi.fn().mockName('DialogService.toastSuccess'),
+    } as unknown as MockedObject<DialogService>;
     config = { config: undefined, name: 'CharaName' };
-    const translate = jasmine.createSpyObj<TranslateService>('TranslateService', ['instant']);
-    translate.instant.and.callFake((k: string) => k);
+    const translate = {
+      instant: vi.fn().mockName('TranslateService.instant'),
+    };
+    translate.instant.mockImplementation((k: string) => k);
 
     TestBed.configureTestingModule({
       providers: [
@@ -61,7 +69,7 @@ describe('ShareService', () => {
     config.config = makeFullConfig({ fullName: 'MyChara' });
     service.shareToMastodon(makeButton({ id: 'b1' }));
 
-    const url = openSpy.calls.mostRecent().args[0] as string;
+    const url = vi.mocked(openSpy).mock.lastCall![0] as string;
     expect(url).toContain('https://toot.kytta.dev/?text=');
     expect(url).toContain(encodeURIComponent('#sound_buttons #MyChara'));
     expect(url).toContain('%0A');
@@ -72,7 +80,7 @@ describe('ShareService', () => {
     config.config = makeFullConfig({ fullName: 'MyChara' });
     service.shareToTwitter(makeButton({ id: 'a b' }));
 
-    const url = openSpy.calls.mostRecent().args[0] as string;
+    const url = vi.mocked(openSpy).mock.lastCall![0] as string;
     expect(url).toContain('https://twitter.com/intent/tweet?text=');
     expect(url).toContain(encodeURIComponent(`${ORIGIN}${location.pathname}/${encodeURI('a b')}`));
   });
@@ -81,14 +89,14 @@ describe('ShareService', () => {
     config.config = undefined;
     service.shareToTwitter(makeButton({ id: 'b1' }));
 
-    const url = openSpy.calls.mostRecent().args[0] as string;
+    const url = vi.mocked(openSpy).mock.lastCall![0] as string;
     expect(url).toContain(encodeURIComponent('#sound_buttons #undefined'));
   });
 
   it('shareToFacebook opens the sharer with the encoded url and no share text', () => {
     service.shareToFacebook(makeButton({ id: 'b1' }));
 
-    const url = openSpy.calls.mostRecent().args[0] as string;
+    const url = vi.mocked(openSpy).mock.lastCall![0] as string;
     expect(url).toContain('https://www.facebook.com/sharer/sharer.php?u=');
     expect(url).toContain(encodeURIComponent(`${ORIGIN}${location.pathname}/b1`));
     expect(url).toContain('hashtag=%23sound_buttons');

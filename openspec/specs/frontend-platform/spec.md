@@ -2,8 +2,8 @@
 
 ## Purpose
 Defines the supported Angular major and compatible toolchain for the Sound Buttons frontend: the target
-Angular version, the Zone-based change-detection strategy, the webpack `:browser` build pipeline and
-Karma + Jasmine test runner, and the discipline that keeps framework-coupled dependencies on
+Angular version, the Zone-based change-detection strategy, the esbuild `application` build pipeline and
+Vitest test runner, and the discipline that keeps framework-coupled dependencies on
 Angular-compatible versions and framework upgrades behaviour-preserving.
 ## Requirements
 ### Requirement: Supported Angular version and toolchain matrix
@@ -52,19 +52,37 @@ compatible version.
 - **WHEN** dependencies are installed against the targeted Angular major
 - **THEN** every retained framework-coupled library (e.g. `ngx-bootstrap`, `ngx-toastr`, `@ngx-translate/core`) SHALL be on a version that satisfies the Angular major's peer requirements, with no unmet framework peer dependency
 
-### Requirement: Build pipeline and test runner preserved
+### Requirement: Build pipeline and test runner
 
-The application SHALL build with the webpack-based `@angular-devkit/build-angular:browser` builder, and
-its unit/integration suite SHALL run on Karma + Jasmine. Adopting the esbuild `application` builder or
-the Vitest runner is out of scope for this capability.
+The application SHALL build with the esbuild-based `@angular/build:application` builder (served in
+development by `@angular/build:dev-server`), and its unit/integration suite SHALL run on Vitest through
+the `@angular/build:unit-test` builder. The deprecated webpack-based `@angular-devkit/build-angular`
+package and the Karma + Jasmine runner SHALL NOT be used, because they pull in packages with known,
+unpatched security advisories and emit deprecation warnings on install.
 
-#### Scenario: Production build uses the browser builder
+#### Scenario: Production build uses the application builder
 - **WHEN** `npm run build` runs
-- **THEN** it SHALL build via the `:browser` (webpack) builder and emit the existing deployable `dist/sound-buttons` output structure
+- **THEN** it SHALL build via the `@angular/build:application` builder and emit the existing deployable
+  `dist/sound-buttons` output structure (`index.html` at the output root, no `browser/` subfolder)
 
-#### Scenario: Tests still run on Karma + Jasmine
+#### Scenario: Tests run on Vitest
 - **WHEN** `npm run test:ci` runs
-- **THEN** the suite SHALL execute on the Karma + Jasmine runner configured by `automated-test-harness`
+- **THEN** the suite SHALL execute on the Vitest runner configured by `automated-test-harness`
+
+### Requirement: Clean dependency installation
+
+A clean install (`npm ci`) SHALL report no known vulnerabilities from `npm audit` and SHALL emit no
+deprecation or unreviewed install-script warnings. Vulnerable transitive dependencies that cannot be
+fixed by upgrading direct dependencies SHALL be pinned through scoped `overrides`, and every dependency
+with an install script SHALL have an explicit `allowScripts` decision in `package.json`.
+
+#### Scenario: Audit is clean
+- **WHEN** `npm audit` runs after `npm ci`
+- **THEN** it SHALL report 0 vulnerabilities
+
+#### Scenario: Install-script decisions are recorded
+- **WHEN** `npm install-scripts ls` runs
+- **THEN** it SHALL report no packages with unreviewed install scripts
 
 ### Requirement: Incremental, behaviour-preserving upgrade
 

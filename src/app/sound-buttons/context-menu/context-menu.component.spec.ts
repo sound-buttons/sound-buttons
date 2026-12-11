@@ -1,11 +1,11 @@
+import type { Mock, MockedObject } from 'vitest';
 // Capabilities: right-click-context-menu, sharing.
 // Behaviour-preservation harness for the Angular CDK Overlay based context menu.
 // Assertions mirror the scenarios in openspec/specs/right-click-context-menu/spec.md
 // (and the share delegations described in openspec/specs/sharing/spec.md).
 
-import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
 
 import mime from 'mime';
@@ -25,10 +25,16 @@ import {
 import { spyWindowOpen } from '../../../testing/fakes';
 
 describe('ContextMenuComponent', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ advanceTimeDelta: 1, shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<ContextMenuComponent>;
   let comp: ContextMenuComponent;
-  let menuRef: jasmine.SpyObj<ContextMenuRef>;
-  let share: jasmine.SpyObj<ShareService>;
+  let menuRef: MockedObject<ContextMenuRef>;
+  let share: MockedObject<ShareService>;
   let dialog: DialogServiceSpy;
 
   afterEach(() => {
@@ -36,19 +42,21 @@ describe('ContextMenuComponent', () => {
   });
 
   function setup(button: IButton = makeButton()): ComponentFixture<ContextMenuComponent> {
-    menuRef = jasmine.createSpyObj<ContextMenuRef>('ContextMenuRef', ['dispose']);
-    share = jasmine.createSpyObj<ShareService>('ShareService', [
-      'copyLink',
-      'generateYoutubeLink',
-      'copyYoutubeLink',
-      'shareToMastodon',
-      'shareToTwitter',
-      'shareToFacebook',
-    ]);
+    menuRef = {
+      dispose: vi.fn().mockName('ContextMenuRef.dispose'),
+    } as unknown as MockedObject<ContextMenuRef>;
+    share = {
+      copyLink: vi.fn().mockName('ShareService.copyLink'),
+      generateYoutubeLink: vi.fn().mockName('ShareService.generateYoutubeLink'),
+      copyYoutubeLink: vi.fn().mockName('ShareService.copyYoutubeLink'),
+      shareToMastodon: vi.fn().mockName('ShareService.shareToMastodon'),
+      shareToTwitter: vi.fn().mockName('ShareService.shareToTwitter'),
+      shareToFacebook: vi.fn().mockName('ShareService.shareToFacebook'),
+    } as unknown as MockedObject<ShareService>;
     dialog = makeDialogServiceSpy();
 
     TestBed.configureTestingModule({
-      imports: [NoopAnimationsModule, ...translateTestingImports()],
+      imports: [...translateTestingImports()],
       declarations: [ContextMenuComponent],
       providers: [
         { provide: CONTEXT_MENU_DATA, useValue: button },
@@ -82,21 +90,59 @@ describe('ContextMenuComponent', () => {
     expect(comp.animationState).toBe('enter');
   });
 
-  // Scenario: Menu fades out on close, then the overlay is disposed when the animation completes
-  it('close() switches to the "exit" state and disposal happens only after the exit animation done', () => {
+  /** Build a `transitionend` event as if it came from `target`. */
+  function transitionEnd(target: EventTarget, propertyName = 'opacity'): TransitionEvent {
+    return { target, propertyName } as unknown as TransitionEvent;
+  }
+
+  // Scenario: Menu fades out on close, then the overlay is disposed when the transition completes
+  it('close() switches to the "exit" state and disposal happens only after the exit fade ends', () => {
+    setup();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList).not.toContain('context-menu-exit');
+
+    comp.close();
+    fixture.detectChanges();
+    expect(comp.animationState).toBe('exit');
+    expect(host.classList).toContain('context-menu-exit');
+    // Disposal is deferred to the transition-end handler.
+    expect(menuRef.dispose).not.toHaveBeenCalled();
+
+    // Transitions bubbling from menu items, or of other properties, must NOT dispose the overlay.
+    const item = host.querySelector('.dropdown-item') as HTMLElement;
+    comp.onAnimationDone(transitionEnd(item));
+    comp.onAnimationDone(transitionEnd(host, 'color'));
+    expect(menuRef.dispose).not.toHaveBeenCalled();
+
+    // The host's opacity fade-out completion disposes the hosting overlay exactly once.
+    comp.onAnimationDone(transitionEnd(host));
+    comp.onAnimationDone(transitionEnd(host));
+    expect(menuRef.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not dispose when an opacity transition ends while still in the "enter" state', () => {
+    setup();
+    comp.onAnimationDone(transitionEnd(fixture.nativeElement));
+    expect(menuRef.dispose).not.toHaveBeenCalled();
+  });
+
+  // Scenario: no transitionend arrives (e.g. transitions disabled) -> fallback disposal
+  it('falls back to disposing the overlay shortly after the fade duration', () => {
     setup();
     comp.close();
-    expect(comp.animationState).toBe('exit');
-    // Disposal is deferred to the animation-done handler.
+    vi.advanceTimersByTime(ContextMenuComponent.FADE_DURATION_MS + 99);
     expect(menuRef.dispose).not.toHaveBeenCalled();
-
-    // The enter-animation completion must NOT dispose the overlay.
-    comp.onAnimationDone({ toState: 'enter' } as unknown as never);
-    expect(menuRef.dispose).not.toHaveBeenCalled();
-
-    // The exit-animation completion disposes the hosting overlay.
-    comp.onAnimationDone({ toState: 'exit' } as unknown as never);
+    vi.advanceTimersByTime(1);
     expect(menuRef.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels the fallback disposal when the component is destroyed', () => {
+    setup();
+    comp.close();
+    fixture.destroy();
+    vi.advanceTimersByTime(ContextMenuComponent.FADE_DURATION_MS + 100);
+    expect(menuRef.dispose).not.toHaveBeenCalled();
   });
 
   // --- Requirement: Closing behaviour after actions ---
@@ -119,7 +165,10 @@ describe('ContextMenuComponent', () => {
   it('close() requests the fade-out that ends in overlay disposal', () => {
     setup();
     comp.close();
-    comp.onAnimationDone({ toState: 'exit' } as unknown as never);
+    comp.onAnimationDone({
+      target: fixture.nativeElement,
+      propertyName: 'opacity',
+    } as unknown as TransitionEvent);
     expect(menuRef.dispose).toHaveBeenCalledTimes(1);
   });
 
@@ -130,7 +179,8 @@ describe('ContextMenuComponent', () => {
     const button = makeButton();
     setup(button);
     comp.copyLink();
-    expect(share.copyLink).toHaveBeenCalledOnceWith(button);
+    expect(share.copyLink).toHaveBeenCalledTimes(1);
+    expect(share.copyLink).toHaveBeenCalledWith(button);
     expect(comp.animationState).toBe('exit');
   });
 
@@ -141,7 +191,8 @@ describe('ContextMenuComponent', () => {
     const button = makeButton({ source: makeSource() });
     setup(button);
     comp.copyYoutubeLink();
-    expect(share.copyYoutubeLink).toHaveBeenCalledOnceWith(button);
+    expect(share.copyYoutubeLink).toHaveBeenCalledTimes(1);
+    expect(share.copyYoutubeLink).toHaveBeenCalledWith(button);
     expect(comp.animationState).toBe('exit');
   });
 
@@ -150,12 +201,15 @@ describe('ContextMenuComponent', () => {
     const button = makeButton({ source: makeSource({ videoId: 'abc', start: 9.9 }) });
     setup(button);
     const openSpy = spyWindowOpen();
-    share.generateYoutubeLink.and.returnValue('https://youtu.be/abc?t=9');
+    share.generateYoutubeLink.mockReturnValue('https://youtu.be/abc?t=9');
 
     comp.openSource();
 
-    expect(share.generateYoutubeLink).toHaveBeenCalledOnceWith(button);
-    expect(openSpy).toHaveBeenCalledOnceWith('https://youtu.be/abc?t=9');
+    expect(share.generateYoutubeLink).toHaveBeenCalledTimes(1);
+
+    expect(share.generateYoutubeLink).toHaveBeenCalledWith(button);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith('https://youtu.be/abc?t=9');
     expect(comp.animationState).toBe('exit');
   });
 
@@ -177,7 +231,8 @@ describe('ContextMenuComponent', () => {
     const button = makeButton();
     setup(button);
     comp.shareToTwitter();
-    expect(share.shareToTwitter).toHaveBeenCalledOnceWith(button);
+    expect(share.shareToTwitter).toHaveBeenCalledTimes(1);
+    expect(share.shareToTwitter).toHaveBeenCalledWith(button);
     expect(comp.animationState).toBe('exit');
   });
 
@@ -186,7 +241,8 @@ describe('ContextMenuComponent', () => {
     const button = makeButton();
     setup(button);
     comp.shareToMastodon();
-    expect(share.shareToMastodon).toHaveBeenCalledOnceWith(button);
+    expect(share.shareToMastodon).toHaveBeenCalledTimes(1);
+    expect(share.shareToMastodon).toHaveBeenCalledWith(button);
     expect(comp.animationState).toBe('exit');
   });
 
@@ -195,7 +251,8 @@ describe('ContextMenuComponent', () => {
     const button = makeButton();
     setup(button);
     comp.shareToFacebook();
-    expect(share.shareToFacebook).toHaveBeenCalledOnceWith(button);
+    expect(share.shareToFacebook).toHaveBeenCalledTimes(1);
+    expect(share.shareToFacebook).toHaveBeenCalledWith(button);
     expect(comp.animationState).toBe('exit');
   });
 
@@ -203,81 +260,87 @@ describe('ContextMenuComponent', () => {
 
   describe('download()', () => {
     let anchor: HTMLAnchorElement;
-    let clickSpy: jasmine.Spy;
-    let createElementSpy: jasmine.Spy;
-    let createObjectUrlSpy: jasmine.Spy;
+    let clickSpy: Mock;
+    let createElementSpy: Mock;
+    let createObjectUrlSpy: Mock;
 
     function installDownloadSpies(): void {
       anchor = document.createElement('a');
-      clickSpy = spyOn(anchor, 'click');
+      clickSpy = vi.spyOn(anchor, 'click').mockReturnValue(undefined);
       const realCreate = document.createElement.bind(document);
-      createElementSpy = spyOn(document, 'createElement').and.callFake(
-        (tag: string): HTMLElement => (tag === 'a' ? anchor : (realCreate(tag) as HTMLElement))
-      );
-      createObjectUrlSpy = spyOn(URL, 'createObjectURL').and.returnValue('blob:fake-url');
+      createElementSpy = vi
+        .spyOn(document, 'createElement')
+        .mockImplementation((tag: string): HTMLElement =>
+          tag === 'a' ? anchor : (realCreate(tag) as HTMLElement)
+        );
+      createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fake-url');
     }
 
     // Scenario: Downloading a button's audio (immediate toast + close, before fetch resolves)
-    it('dispatches fetch(baseRoute+filename+SASToken) and immediately toasts + closes', fakeAsync(() => {
+    it('dispatches fetch(baseRoute+filename+SASToken) and immediately toasts + closes', async () => {
       const button = makeButton({ baseRoute: 'route/', filename: 'hello.webm', SASToken: '?sas' });
       setup(button);
       installDownloadSpies();
       const blob = new Blob(['audio-bytes'], { type: 'video/webm' });
-      const fetchSpy = spyOn(window, 'fetch').and.resolveTo({
+      const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({
         blob: () => Promise.resolve(blob),
       } as unknown as Response);
 
       comp.download();
 
       // Immediately (before the fetch resolves) the success toast shows and the menu closes.
-      expect(fetchSpy).toHaveBeenCalledOnceWith('route/hello.webm?sas');
-      expect(dialog.toastSuccess).toHaveBeenCalledOnceWith('已開始下載', '', 2000);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      // Immediately (before the fetch resolves) the success toast shows and the menu closes.
+      expect(fetchSpy).toHaveBeenCalledWith('route/hello.webm?sas');
+      expect(dialog.toastSuccess).toHaveBeenCalledTimes(1);
+      expect(dialog.toastSuccess).toHaveBeenCalledWith('已開始下載', '', 2000);
       expect(comp.animationState).toBe('exit');
       // The anchor has not been clicked yet (fetch pending).
       expect(clickSpy).not.toHaveBeenCalled();
 
-      flushMicrotasks();
+      await vi.advanceTimersByTimeAsync(0);
 
       // After the fetch resolves the anchor is built and clicked.
       expect(createElementSpy).toHaveBeenCalledWith('a');
       expect(anchor.download).toBe('hello.webm');
       expect(anchor.href).toContain('blob:fake-url');
       expect(clickSpy).toHaveBeenCalledTimes(1);
-    }));
+    });
 
     // Scenario: Blob MIME type prefers mime.getType(filename)
-    it('builds the Blob with mime.getType(filename) when known', fakeAsync(() => {
+    it('builds the Blob with mime.getType(filename) when known', async () => {
       setup(makeButton({ filename: 'hello.webm' }));
       installDownloadSpies();
-      spyOn(window, 'fetch').and.resolveTo({
+      vi.spyOn(window, 'fetch').mockResolvedValue({
         blob: () => Promise.resolve(new Blob(['x'], { type: 'application/octet-stream' })),
       } as unknown as Response);
 
       comp.download();
-      flushMicrotasks();
+      await vi.advanceTimersByTimeAsync(0);
 
-      const built = createObjectUrlSpy.calls.mostRecent().args[0] as Blob;
+      const built = vi.mocked(createObjectUrlSpy).mock.lastCall![0] as Blob;
       expect(built.type).toBe(mime.getType('hello.webm') as string); // 'video/webm'
-    }));
+    });
 
     // Scenario: Blob MIME type falls back to response.type when filename has no known type
-    it('falls back to response.type when mime.getType(filename) is null', fakeAsync(() => {
+    it('falls back to response.type when mime.getType(filename) is null', async () => {
       setup(makeButton({ filename: 'clip.zzz' }));
       installDownloadSpies();
-      spyOn(window, 'fetch').and.resolveTo({
+      vi.spyOn(window, 'fetch').mockResolvedValue({
         blob: () => Promise.resolve(new Blob(['x'], { type: 'application/x-custom' })),
       } as unknown as Response);
 
       comp.download();
-      flushMicrotasks();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(mime.getType('clip.zzz')).toBeNull();
-      const built = createObjectUrlSpy.calls.mostRecent().args[0] as Blob;
+      const built = vi.mocked(createObjectUrlSpy).mock.lastCall![0] as Blob;
       expect(built.type).toBe('application/x-custom');
-    }));
+    });
 
     // Scenario: Download side effects are independent of the fetch outcome
-    it('fires the toast + close immediately and never blocks on the fetch result', fakeAsync(() => {
+    it('fires the toast + close immediately and never blocks on the fetch result', async () => {
       setup(makeButton({ filename: 'hello.webm' }));
       installDownloadSpies();
       // Use a fetch that never settles: this pins the observable behaviour that the
@@ -285,15 +348,16 @@ describe('ContextMenuComponent', () => {
       // waiting for) the download response — and that no error handling/anchor click
       // occurs while the request is outstanding. Avoids depending on zone.js
       // unhandled-rejection semantics, which change across Angular versions.
-      spyOn(window, 'fetch').and.returnValue(new Promise<Response>(() => undefined));
+      vi.spyOn(window, 'fetch').mockReturnValue(new Promise<Response>(() => undefined));
 
       expect(() => comp.download()).not.toThrow();
-      expect(dialog.toastSuccess).toHaveBeenCalledOnceWith('已開始下載', '', 2000);
+      expect(dialog.toastSuccess).toHaveBeenCalledTimes(1);
+      expect(dialog.toastSuccess).toHaveBeenCalledWith('已開始下載', '', 2000);
       expect(comp.animationState).toBe('exit');
 
-      flushMicrotasks();
+      await vi.advanceTimersByTimeAsync(0);
       expect(clickSpy).not.toHaveBeenCalled();
-    }));
+    });
   });
 
   // --- Requirement: Menu DOM structure and class-based hiding ---
@@ -357,7 +421,8 @@ describe('ContextMenuComponent', () => {
       setup(button);
       fixture.detectChanges();
       clickItem(0);
-      expect(share.copyLink).toHaveBeenCalledOnceWith(button);
+      expect(share.copyLink).toHaveBeenCalledTimes(1);
+      expect(share.copyLink).toHaveBeenCalledWith(button);
       expect(comp.animationState).toBe('exit');
     });
 
@@ -367,7 +432,8 @@ describe('ContextMenuComponent', () => {
       setup(button);
       fixture.detectChanges();
       clickItem(2);
-      expect(share.copyYoutubeLink).toHaveBeenCalledOnceWith(button);
+      expect(share.copyYoutubeLink).toHaveBeenCalledTimes(1);
+      expect(share.copyYoutubeLink).toHaveBeenCalledWith(button);
       expect(comp.animationState).toBe('exit');
     });
 
@@ -377,7 +443,8 @@ describe('ContextMenuComponent', () => {
       setup(button);
       fixture.detectChanges();
       clickItem(4);
-      expect(share.shareToTwitter).toHaveBeenCalledOnceWith(button);
+      expect(share.shareToTwitter).toHaveBeenCalledTimes(1);
+      expect(share.shareToTwitter).toHaveBeenCalledWith(button);
       expect(comp.animationState).toBe('exit');
     });
 
@@ -387,7 +454,8 @@ describe('ContextMenuComponent', () => {
       setup(button);
       fixture.detectChanges();
       clickItem(5);
-      expect(share.shareToMastodon).toHaveBeenCalledOnceWith(button);
+      expect(share.shareToMastodon).toHaveBeenCalledTimes(1);
+      expect(share.shareToMastodon).toHaveBeenCalledWith(button);
       expect(comp.animationState).toBe('exit');
     });
 
@@ -397,7 +465,8 @@ describe('ContextMenuComponent', () => {
       setup(button);
       fixture.detectChanges();
       clickItem(6);
-      expect(share.shareToFacebook).toHaveBeenCalledOnceWith(button);
+      expect(share.shareToFacebook).toHaveBeenCalledTimes(1);
+      expect(share.shareToFacebook).toHaveBeenCalledWith(button);
       expect(comp.animationState).toBe('exit');
     });
   });

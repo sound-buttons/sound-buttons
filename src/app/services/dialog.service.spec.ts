@@ -1,20 +1,21 @@
+import type { MockedObject } from 'vitest';
 import { DialogService } from './dialog.service';
 import { ToastrService } from 'ngx-toastr';
 
 // Capability: notifications-and-dialogs — toast + modal coordination.
 describe('DialogService', () => {
   let service: DialogService;
-  let toastr: jasmine.SpyObj<ToastrService>;
+  let toastr: MockedObject<ToastrService>;
 
   beforeEach(() => {
-    toastr = jasmine.createSpyObj<ToastrService>('ToastrService', [
-      'info',
-      'error',
-      'warning',
-      'success',
-      'clear',
-    ]);
-    toastr.info.and.returnValue({ toastId: 7 } as never);
+    toastr = {
+      info: vi.fn().mockName('ToastrService.info'),
+      error: vi.fn().mockName('ToastrService.error'),
+      warning: vi.fn().mockName('ToastrService.warning'),
+      success: vi.fn().mockName('ToastrService.success'),
+      clear: vi.fn().mockName('ToastrService.clear'),
+    } as unknown as MockedObject<ToastrService>;
+    toastr.info.mockReturnValue({ toastId: 7 } as never);
     service = new DialogService(toastr);
   });
 
@@ -27,7 +28,7 @@ describe('DialogService', () => {
     service.disablePending(5);
     expect(toastr.clear).toHaveBeenCalledWith(5);
 
-    toastr.clear.calls.reset();
+    toastr.clear.mockClear();
     service.disablePending(0);
     expect(toastr.clear).not.toHaveBeenCalled();
   });
@@ -57,7 +58,10 @@ describe('DialogService', () => {
   });
 
   it('exposes showModal / onHideModal emitters', () => {
-    const seen: Array<{ title: string; message: string }> = [];
+    const seen: Array<{
+      title: string;
+      message: string;
+    }> = [];
     service.showModal.subscribe((v) => seen.push(v));
     service.showModal.emit({ title: 'T', message: 'M' });
 

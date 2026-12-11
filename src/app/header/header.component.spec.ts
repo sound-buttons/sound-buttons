@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, EventEmitter } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -16,7 +17,7 @@ describe('HeaderComponent', () => {
   let fixture: ComponentFixture<HeaderComponent>;
   let component: HeaderComponent;
   let router: Router;
-  let displayService: jasmine.SpyObj<DisplayService>;
+  let displayService: MockedObject<DisplayService>;
 
   // Hand-rolled ConfigService fake so the isLiveUpdate setter is observable
   // and OnConfigChanged is a real EventEmitter.
@@ -41,11 +42,11 @@ describe('HeaderComponent', () => {
       },
     } as unknown as ConfigService;
 
-    displayService = jasmine.createSpyObj<DisplayService>('DisplayService', [
-      'setFilterText',
-      'getFilterText',
-    ]);
-    displayService.getFilterText.and.returnValue('');
+    displayService = {
+      setFilterText: vi.fn().mockName('DisplayService.setFilterText'),
+      getFilterText: vi.fn().mockName('DisplayService.getFilterText'),
+    } as unknown as MockedObject<DisplayService>;
+    displayService.getFilterText.mockReturnValue('');
 
     TestBed.configureTestingModule({
       imports: [RouterTestingModule, FormsModule, ...translateTestingImports()],
@@ -136,7 +137,7 @@ describe('HeaderComponent', () => {
 
     it('shows 投稿 always, 待審核預覧 on upload url, and 回正式版 on liveUpdate url', () => {
       setup();
-      const urlSpy = spyOnProperty(router, 'url', 'get').and.returnValue('/kuro');
+      const urlSpy = vi.spyOn(router, 'url', 'get').mockReturnValue('/kuro');
       fixture.detectChanges();
       onConfigChanged.emit(makeFullConfig({ name: 'kuro' }));
       fixture.detectChanges();
@@ -150,11 +151,11 @@ describe('HeaderComponent', () => {
       expect(linkTexts()).not.toContain('待審核預覧');
       expect(linkTexts()).not.toContain('回正式版');
 
-      urlSpy.and.returnValue('/kuro/upload');
+      urlSpy.mockReturnValue('/kuro/upload');
       fixture.detectChanges();
       expect(linkTexts()).toContain('待審核預覧');
 
-      urlSpy.and.returnValue('/kuro?liveUpdate=1');
+      urlSpy.mockReturnValue('/kuro?liveUpdate=1');
       fixture.detectChanges();
       expect(linkTexts()).toContain('回正式版');
     });
@@ -165,14 +166,14 @@ describe('HeaderComponent', () => {
       setup();
       fixture.detectChanges();
       onConfigChanged.emit(makeFullConfig({ name: 'kuro' }));
-      const navSpy = spyOn(router, 'navigate').and.resolveTo(true);
+      const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
       component.setLiveUpdate(true);
 
-      expect(liveUpdateValue).toBeTrue();
+      expect(liveUpdateValue).toBe(true);
       expect(navSpy).toHaveBeenCalledWith(
         ['/', 'kuro'],
-        jasmine.objectContaining({
+        expect.objectContaining({
           queryParams: { liveUpdate: '1' },
           queryParamsHandling: 'merge',
         })
@@ -183,14 +184,14 @@ describe('HeaderComponent', () => {
       setup();
       fixture.detectChanges();
       onConfigChanged.emit(makeFullConfig({ name: 'kuro' }));
-      const navSpy = spyOn(router, 'navigate').and.resolveTo(true);
+      const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
       component.setLiveUpdate(false);
 
-      expect(liveUpdateValue).toBeFalse();
+      expect(liveUpdateValue).toBe(false);
       expect(navSpy).toHaveBeenCalledWith(
         ['/', 'kuro'],
-        jasmine.objectContaining({ queryParams: { liveUpdate: null } })
+        expect.objectContaining({ queryParams: { liveUpdate: null } })
       );
     });
   });

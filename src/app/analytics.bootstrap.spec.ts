@@ -1,10 +1,17 @@
+import type { Mock, MockedObject } from 'vitest';
 import { bootstrapAnalytics } from './analytics.bootstrap';
 
 // Capability: privacy-and-analytics — GPC opt-out, dev stub, and production loading.
 describe('bootstrapAnalytics', () => {
-  let win: { gtag?: unknown; clarity?: unknown; dataLayer?: unknown } & Record<string, unknown>;
-  let doc: jasmine.SpyObj<Document>;
-  let head: { appendChild: jasmine.Spy };
+  let win: {
+    gtag?: unknown;
+    clarity?: unknown;
+    dataLayer?: unknown;
+  } & Record<string, unknown>;
+  let doc: MockedObject<Document>;
+  let head: {
+    appendChild: Mock;
+  };
   let createdScripts: Array<{
     src: string;
     async: boolean;
@@ -12,7 +19,9 @@ describe('bootstrapAnalytics', () => {
     innerHTML: string;
     attrs: Record<string, string>;
   }>;
-  let firstScriptParent: { insertBefore: jasmine.Spy };
+  let firstScriptParent: {
+    insertBefore: Mock;
+  };
 
   function makeNavigator(gpc: boolean): Navigator {
     return { globalPrivacyControl: gpc } as unknown as Navigator;
@@ -20,7 +29,12 @@ describe('bootstrapAnalytics', () => {
 
   // Match a script by its exact URL host rather than a substring of the src,
   // so the assertion can't be fooled by a host that merely contains the name.
-  function hasHost(s: { src: string }, host: string): boolean {
+  function hasHost(
+    s: {
+      src: string;
+    },
+    host: string
+  ): boolean {
     try {
       return new URL(s.src).hostname === host;
     } catch {
@@ -31,10 +45,13 @@ describe('bootstrapAnalytics', () => {
   beforeEach(() => {
     win = {};
     createdScripts = [];
-    head = { appendChild: jasmine.createSpy('appendChild') };
-    firstScriptParent = { insertBefore: jasmine.createSpy('insertBefore') };
-    doc = jasmine.createSpyObj<Document>('Document', ['createElement', 'getElementsByTagName']);
-    (doc.createElement as jasmine.Spy).and.callFake(() => {
+    head = { appendChild: vi.fn().mockName('appendChild') };
+    firstScriptParent = { insertBefore: vi.fn().mockName('insertBefore') };
+    doc = {
+      createElement: vi.fn().mockName('Document.createElement'),
+      getElementsByTagName: vi.fn().mockName('Document.getElementsByTagName'),
+    } as unknown as MockedObject<Document>;
+    (doc.createElement as Mock).mockImplementation(() => {
       const el = {
         src: '',
         async: false,
@@ -48,7 +65,7 @@ describe('bootstrapAnalytics', () => {
       createdScripts.push(el);
       return el as unknown as HTMLElement;
     });
-    (doc.getElementsByTagName as jasmine.Spy).and.returnValue([
+    (doc.getElementsByTagName as Mock).mockReturnValue([
       { parentNode: firstScriptParent },
     ] as unknown as HTMLCollectionOf<Element>);
     Object.defineProperty(doc, 'head', { value: head, configurable: true });
@@ -99,10 +116,16 @@ describe('bootstrapAnalytics', () => {
     const clarityScript = createdScripts.find((s) => hasHost(s, 'www.clarity.ms'));
     expect(clarityScript?.src).toBe('https://www.clarity.ms/tag/CL-456');
     expect(firstScriptParent.insertBefore).toHaveBeenCalled();
-    expect(typeof (win as { clarity?: unknown }).clarity).toBe('function');
+    expect(
+      typeof (
+        win as {
+          clarity?: unknown;
+        }
+      ).clarity
+    ).toBe('function');
 
     // No Cloudflare RUM token configured -> the beacon is not injected.
-    expect(createdScripts.some((s) => hasHost(s, 'static.cloudflareinsights.com'))).toBeFalse();
+    expect(createdScripts.some((s) => hasHost(s, 'static.cloudflareinsights.com'))).toBe(false);
   });
 
   it('in production with a Cloudflare RUM token: injects the deferred beacon before GA', () => {
@@ -120,7 +143,7 @@ describe('bootstrapAnalytics', () => {
 
     const rumScript = createdScripts.find((s) => hasHost(s, 'static.cloudflareinsights.com'));
     expect(rumScript?.src).toBe('https://static.cloudflareinsights.com/beacon.min.js');
-    expect(rumScript?.defer).toBeTrue();
+    expect(rumScript?.defer).toBe(true);
     expect(rumScript?.attrs['data-cf-beacon']).toBe(JSON.stringify({ token: 'cf-token-789' }));
     // RUM beacon + GA gtag + GA dataLayer are all appended to <head>.
     expect(head.appendChild).toHaveBeenCalledTimes(3);
@@ -139,7 +162,7 @@ describe('bootstrapAnalytics', () => {
       makeNavigator(false)
     );
 
-    expect(createdScripts.some((s) => hasHost(s, 'static.cloudflareinsights.com'))).toBeFalse();
+    expect(createdScripts.some((s) => hasHost(s, 'static.cloudflareinsights.com'))).toBe(false);
     expect(head.appendChild).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EventEmitter } from '@angular/core';
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal';
@@ -11,17 +12,18 @@ describe('DialogComponent', () => {
   let fixture: ComponentFixture<DialogComponent>;
   let component: DialogComponent;
   let dialogService: DialogServiceSpy;
-  let modalService: jasmine.SpyObj<BsModalService>;
+  let modalService: MockedObject<BsModalService>;
   let onHidden: EventEmitter<unknown>;
   let modalRef: BsModalRef;
 
   function setup() {
     onHidden = new EventEmitter();
-    modalRef = { hide: jasmine.createSpy('hide') } as unknown as BsModalRef;
-    modalService = jasmine.createSpyObj<BsModalService>('BsModalService', ['show'], {
+    modalRef = { hide: vi.fn().mockName('hide') } as unknown as BsModalRef;
+    modalService = {
+      show: vi.fn().mockName('BsModalService.show'),
       onHidden,
-    });
-    modalService.show.and.returnValue(modalRef);
+    } as unknown as MockedObject<BsModalService>;
+    modalService.show.mockReturnValue(modalRef);
     dialogService = makeDialogServiceSpy();
 
     TestBed.configureTestingModule({
@@ -44,7 +46,9 @@ describe('DialogComponent', () => {
 
       dialogService.showModal.emit({ title: 'A Title', message: '<b>hello</b>' });
 
-      expect(modalService.show).toHaveBeenCalledOnceWith(component.modal);
+      expect(modalService.show).toHaveBeenCalledTimes(1);
+
+      expect(modalService.show).toHaveBeenCalledWith(component.modal);
       expect(component.modalData.title).toBe('A Title');
     });
   });
@@ -78,7 +82,7 @@ describe('DialogComponent', () => {
 
     it('Scenario: Hiding the modal — emits onHideModal when the modal hides', () => {
       setup();
-      const emitSpy = spyOn(dialogService.onHideModal, 'emit');
+      const emitSpy = vi.spyOn(dialogService.onHideModal, 'emit').mockReturnValue(undefined);
 
       onHidden.next(undefined);
 

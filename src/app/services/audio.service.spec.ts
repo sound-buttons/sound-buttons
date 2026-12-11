@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { AudioService } from './audio.service';
 import { ClickService } from './click.service';
 import { FakeAudio, installFakeAudio, installGtagSpy } from '../../testing/fakes';
@@ -6,14 +7,20 @@ import { makeButton } from '../../testing/fixtures';
 // Capabilities: audio-playback, click-counter, privacy-and-analytics.
 describe('AudioService', () => {
   let service: AudioService;
-  let clickSpy: jasmine.SpyObj<ClickService>;
-  let gtag: jasmine.Spy;
-  let audioCtl: { created: FakeAudio[]; restore: () => void };
+  let clickSpy: MockedObject<ClickService>;
+  let gtag: Mock;
+  let audioCtl: {
+    created: FakeAudio[];
+    restore: () => void;
+  };
 
   beforeEach(() => {
     audioCtl = installFakeAudio();
     gtag = installGtagSpy();
-    clickSpy = jasmine.createSpyObj<ClickService>('ClickService', ['StepClicks', 'GetClicks']);
+    clickSpy = {
+      StepClicks: vi.fn().mockName('ClickService.StepClicks'),
+      GetClicks: vi.fn().mockName('ClickService.GetClicks'),
+    } as unknown as MockedObject<ClickService>;
     service = new AudioService(clickSpy);
   });
 
@@ -25,7 +32,7 @@ describe('AudioService', () => {
     expect(audioCtl.created.length).toBe(1);
     expect(audioCtl.created[0].src).toBe('r/a.webm?s');
     expect(audioCtl.created[0].playCount).toBe(0);
-    expect(service.isEmpty()).toBeFalse();
+    expect(service.isEmpty()).toBe(false);
   });
 
   it('clones the button and assigns a monotonically increasing index', () => {
@@ -53,17 +60,17 @@ describe('AudioService', () => {
     service.add(makeButton({ id: 'btn', text: 'Name' }));
     audioCtl.created[0].emitEnded();
 
-    expect(service.isEmpty()).toBeTrue();
+    expect(service.isEmpty()).toBe(true);
     expect(clickSpy.StepClicks).toHaveBeenCalled();
     expect(gtag).toHaveBeenCalledWith(
       'event',
       'sound_play',
-      jasmine.objectContaining({ button: 'btn' })
+      expect.objectContaining({ button: 'btn' })
     );
     expect(gtag).toHaveBeenCalledWith(
       'event',
       'sound_play_count',
-      jasmine.objectContaining({ count: 1 })
+      expect.objectContaining({ count: 1 })
     );
   });
 
@@ -82,7 +89,7 @@ describe('AudioService', () => {
     service.add(makeButton());
     service.play();
 
-    expect(service.isPlaying()).toBeTrue();
+    expect(service.isPlaying()).toBe(true);
     expect(audioCtl.created[0].playCount).toBe(1);
   });
 
@@ -91,22 +98,22 @@ describe('AudioService', () => {
     service.add(makeButton());
     service.stop();
 
-    expect(service.isEmpty()).toBeTrue();
-    expect(service.isPlaying()).toBeFalse();
-    expect(service.isPaused()).toBeFalse();
-    expect(audioCtl.created.every((a) => a.removed)).toBeTrue();
+    expect(service.isEmpty()).toBe(true);
+    expect(service.isPlaying()).toBe(false);
+    expect(service.isPaused()).toBe(false);
+    expect(audioCtl.created.every((a) => a.removed)).toBe(true);
   });
 
   it('predicate getters reflect queue and pause state', () => {
-    expect(service.isEmpty()).toBeTrue();
-    expect(service.canPlay()).toBeFalse();
-    expect(service.canPause()).toBeFalse();
+    expect(service.isEmpty()).toBe(true);
+    expect(service.canPlay()).toBe(false);
+    expect(service.canPause()).toBe(false);
 
     service.add(makeButton());
-    expect(service.canPause()).toBeTrue();
+    expect(service.canPause()).toBe(true);
     service.pause();
-    expect(service.canPlay()).toBeTrue();
-    expect(service.isPaused()).toBeTrue();
+    expect(service.canPlay()).toBe(true);
+    expect(service.isPaused()).toBe(true);
   });
 
   // Preservation test: documents current behavior when play() rejects.
@@ -121,10 +128,10 @@ describe('AudioService', () => {
     // The service ignores the play() promise, so a rejection neither pauses nor
     // dequeues the current clip — there is no recovery path. Assert the state is
     // unchanged both synchronously and after the (handled) rejection settles.
-    expect(service.isPlaying()).toBeTrue();
-    expect(service.isEmpty()).toBeFalse();
+    expect(service.isPlaying()).toBe(true);
+    expect(service.isEmpty()).toBe(false);
     await Promise.resolve();
-    expect(service.isPlaying()).toBeTrue();
-    expect(service.isEmpty()).toBeFalse();
+    expect(service.isPlaying()).toBe(true);
+    expect(service.isEmpty()).toBe(false);
   });
 });

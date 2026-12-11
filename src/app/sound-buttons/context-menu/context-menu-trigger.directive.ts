@@ -14,7 +14,6 @@ import { CONTEXT_MENU_DATA, ContextMenuRef } from './context-menu.tokens';
 @Directive({
   // eslint-disable-next-line @angular-eslint/directive-selector
   selector: '[contextMenuTrigger]',
-  standalone: false,
 })
 export class ContextMenuTriggerDirective {
   @Input() contextMenuTrigger!: ComponentType<unknown>;

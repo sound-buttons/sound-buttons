@@ -1,10 +1,11 @@
+import type { MockedObject } from 'vitest';
 // Capability: audio-submission.
 // Integration tests for the contribution upload form: validation rules, client-side
 // file handling, multipart submission, status polling, result feedback, and the
 // post-submit live-update redirect. Assertions exercise REAL behavior, not smoke checks.
 
 import { EventEmitter, NO_ERRORS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -13,7 +14,11 @@ import { UploadComponent } from './upload.component';
 import { ConfigService, IFullConfig } from '../services/config.service';
 import { DialogService } from '../services/dialog.service';
 import { EnvironmentToken } from '../environment.token';
-import { translateTestingImports, translateTestingProviders, makeDialogServiceSpy } from '../../testing/angular';
+import {
+  translateTestingImports,
+  translateTestingProviders,
+  makeDialogServiceSpy,
+} from '../../testing/angular';
 import { makeFullConfig } from '../../testing/fixtures';
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
@@ -23,23 +28,40 @@ const HEALTHZ = 'https://api.example/healthz';
 const VALID_YT = 'https://youtu.be/dQw4w9WgXcQ';
 
 describe('UploadComponent (audio-submission)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ advanceTimeDelta: 1, shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let component: UploadComponent;
   let fixture: ComponentFixture<UploadComponent>;
   let httpMock: HttpTestingController;
   let dialogSpy: ReturnType<typeof makeDialogServiceSpy>;
-  let configSpy: jasmine.SpyObj<ConfigService>;
-  let routerSpy: jasmine.SpyObj<Router>;
+  let configSpy: MockedObject<ConfigService>;
+  let routerSpy: MockedObject<Router>;
   let onConfigChanged: EventEmitter<IFullConfig | undefined>;
 
   beforeEach(async () => {
     onConfigChanged = new EventEmitter<IFullConfig | undefined>();
     dialogSpy = makeDialogServiceSpy();
-    configSpy = jasmine.createSpyObj<ConfigService>('ConfigService', ['reloadConfig'], {
+    configSpy = {
+      reloadConfig: vi.fn().mockName('ConfigService.reloadConfig'),
       OnConfigChanged: onConfigChanged,
-    });
-    (configSpy as unknown as { name: string }).name = 'template';
-    (configSpy as unknown as { groupNames: string[] }).groupNames = [];
-    routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    } as unknown as MockedObject<ConfigService>;
+    (
+      configSpy as unknown as {
+        name: string;
+      }
+    ).name = 'template';
+    (
+      configSpy as unknown as {
+        groupNames: string[];
+      }
+    ).groupNames = [];
+    routerSpy = {
+      navigate: vi.fn().mockName('Router.navigate'),
+    } as unknown as MockedObject<Router>;
 
     await TestBed.configureTestingModule({
       declarations: [UploadComponent],
@@ -86,13 +108,13 @@ describe('UploadComponent (audio-submission)', () => {
   it('keeps the form valid only when nameZH and group are filled (Validators.required)', () => {
     component.form.patchValue({ videoId: VALID_YT });
     component.updateValueAndValidity();
-    expect(component.getFormControl('nameZH').valid).toBeFalse();
-    expect(component.getFormControl('group').valid).toBeFalse();
+    expect(component.getFormControl('nameZH').valid).toBe(false);
+    expect(component.getFormControl('group').valid).toBe(false);
 
     fillValidForm();
-    expect(component.getFormControl('nameZH').valid).toBeTrue();
-    expect(component.getFormControl('group').valid).toBeTrue();
-    expect(component.form.valid).toBeTrue();
+    expect(component.getFormControl('nameZH').valid).toBe(true);
+    expect(component.getFormControl('group').valid).toBe(true);
+    expect(component.form.valid).toBe(true);
   });
 
   it('renders the submit button disabled while the form is invalid ([disabled]="form.invalid")', () => {
@@ -102,8 +124,8 @@ describe('UploadComponent (audio-submission)', () => {
     fixture.detectChanges();
 
     const btn: HTMLButtonElement = fixture.nativeElement.querySelector('button[type="submit"]');
-    expect(btn).withContext('submit button rendered').not.toBeNull();
-    expect(btn.disabled).toBeTrue();
+    expect(btn, 'submit button rendered').not.toBeNull();
+    expect(btn.disabled).toBe(true);
   });
 
   // ----- Exactly one audio source -----
@@ -111,9 +133,9 @@ describe('UploadComponent (audio-submission)', () => {
   it('Scenario: Exactly one source provided — only videoId set leaves all source controls valid', () => {
     component.form.patchValue({ videoId: VALID_YT });
     component.updateValueAndValidity();
-    expect(component.getFormControl('videoId').valid).toBeTrue();
-    expect(component.getFormControl('file').valid).toBeTrue();
-    expect(component.getFormControl('clip').valid).toBeTrue();
+    expect(component.getFormControl('videoId').valid).toBe(true);
+    expect(component.getFormControl('file').valid).toBe(true);
+    expect(component.getFormControl('clip').valid).toBe(true);
   });
 
   it('Scenario: Multiple sources provided — videoId + clip invalidates all source controls', () => {
@@ -122,9 +144,9 @@ describe('UploadComponent (audio-submission)', () => {
       clip: 'https://youtube.com/clip/UgkxAbc123',
     });
     component.updateValueAndValidity();
-    expect(component.getFormControl('videoId').invalid).toBeTrue();
-    expect(component.getFormControl('clip').invalid).toBeTrue();
-    expect(component.getFormControl('file').invalid).toBeTrue();
+    expect(component.getFormControl('videoId').invalid).toBe(true);
+    expect(component.getFormControl('clip').invalid).toBe(true);
+    expect(component.getFormControl('file').invalid).toBe(true);
   });
 
   it('Scenario: No source provided — submit is blocked with a "請填入必填欄位" toast and no POST', () => {
@@ -139,9 +161,9 @@ describe('UploadComponent (audio-submission)', () => {
   it('Scenario: Valid YouTube share link — extracts the id and builds the embed', () => {
     component.form.patchValue({ videoId: VALID_YT });
     component.OnYoutubeLinkChange({} as Event);
-    expect(component.youtubeEmbedLink).withContext('embed link set').toBeTruthy();
+    expect(component.youtubeEmbedLink, 'embed link set').toBeTruthy();
     expect(dialogSpy.toastError).not.toHaveBeenCalled();
-    expect(component.getFormControl('videoId').valid).toBeTrue();
+    expect(component.getFormControl('videoId').valid).toBe(true);
   });
 
   it('Scenario: Invalid YouTube link — clears the embed and toasts "Invalid Link: ..."', () => {
@@ -156,7 +178,7 @@ describe('UploadComponent (audio-submission)', () => {
     component.OnYoutubeClipChange();
     component.updateValueAndValidity();
     expect(dialogSpy.toastError).not.toHaveBeenCalled();
-    expect(component.getFormControl('clip').valid).toBeTrue();
+    expect(component.getFormControl('clip').valid).toBe(true);
   });
 
   it('Scenario: Invalid clip URL — toasts "Invalid Clip Link: ..."', () => {
@@ -171,28 +193,28 @@ describe('UploadComponent (audio-submission)', () => {
     component.getFormControl('videoId').markAsDirty();
     component.form.patchValue({ start: -5 });
     component.getFormControl('start').updateValueAndValidity();
-    expect(component.getFormControl('start').hasError('start')).toBeTrue();
+    expect(component.getFormControl('start').hasError('start')).toBe(true);
   });
 
   it('Scenario: End not after start — end control is invalid', () => {
     component.getFormControl('videoId').markAsDirty();
     component.form.patchValue({ start: 10, end: 5 });
     component.updateValueAndValidity();
-    expect(component.getFormControl('end').hasError('end')).toBeTrue();
+    expect(component.getFormControl('end').hasError('end')).toBe(true);
   });
 
   it('Scenario: Clip too long (>180s) — end control is invalid', () => {
     component.getFormControl('videoId').markAsDirty();
     component.form.patchValue({ start: 0, end: 200 });
     component.updateValueAndValidity();
-    expect(component.getFormControl('end').hasError('end')).toBeTrue();
+    expect(component.getFormControl('end').hasError('end')).toBe(true);
   });
 
   it('accepts an in-range clip (end > start, length <= 180s)', () => {
     component.getFormControl('videoId').markAsDirty();
     component.form.patchValue({ start: 0, end: 100 });
     component.updateValueAndValidity();
-    expect(component.getFormControl('end').valid).toBeTrue();
+    expect(component.getFormControl('end').valid).toBe(true);
   });
 
   // ----- Uploaded file handling -----
@@ -220,7 +242,7 @@ describe('UploadComponent (audio-submission)', () => {
 
   // ----- Multipart submission and status polling -----
 
-  it('Scenario: Posting the contribution — builds FormData and POSTs to ${api}/sound-buttons', fakeAsync(() => {
+  it('Scenario: Posting the contribution — builds FormData and POSTs to ${api}/sound-buttons', async () => {
     fillValidForm();
     component.config = makeFullConfig({ name: 'template' });
     component.OnSubmit();
@@ -240,17 +262,17 @@ describe('UploadComponent (audio-submission)', () => {
     expect(fd.get('end')).toBe('10');
 
     // No SAS token, captcha, or anti-spam token is sent.
-    expect(fd.has('SASToken')).toBeFalse();
-    expect(fd.has('sasToken')).toBeFalse();
-    expect(fd.has('sasContainerToken')).toBeFalse();
-    expect(fd.has('captcha')).toBeFalse();
-    expect(fd.has('token')).toBeFalse();
+    expect(fd.has('SASToken')).toBe(false);
+    expect(fd.has('sasToken')).toBe(false);
+    expect(fd.has('sasContainerToken')).toBe(false);
+    expect(fd.has('captcha')).toBe(false);
+    expect(fd.has('token')).toBe(false);
 
     req.flush({}); // no statusQueryGetUri -> ends the stream (see missing-uri test)
-    tick();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('substitutes "[useSTT]" for nameJP when the STT flag is set', fakeAsync(() => {
+  it('substitutes "[useSTT]" for nameJP when the STT flag is set', async () => {
     fillValidForm();
     component.form.patchValue({ useSTT: true });
     component.config = makeFullConfig({ name: 'template' });
@@ -259,28 +281,28 @@ describe('UploadComponent (audio-submission)', () => {
     const req = httpMock.expectOne(API);
     expect((req.request.body as FormData).get('nameJP')).toBe('[useSTT]');
     req.flush({});
-    tick();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('Scenario: Missing polling URI — clears pending and toasts the missing-URI error', fakeAsync(() => {
+  it('Scenario: Missing polling URI — clears pending and toasts the missing-URI error', async () => {
     fillValidForm();
     component.config = makeFullConfig({ name: 'template' });
     component.OnSubmit();
 
     httpMock.expectOne(API).flush({}); // statusQueryGetUri absent
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(dialogSpy.clearPending).toHaveBeenCalled();
     expect(dialogSpy.toastError).toHaveBeenCalledWith('上傳失敗，伺服器未回應輪詢 URI');
-  }));
+  });
 
-  it('Scenario: Successful processing — output truthy -> toastSuccess + reloadConfig', fakeAsync(() => {
+  it('Scenario: Successful processing — output truthy -> toastSuccess + reloadConfig', async () => {
     fillValidForm();
     component.config = makeFullConfig({ name: 'template' });
     component.OnSubmit();
 
     httpMock.expectOne(API).flush({ statusQueryGetUri: 'https://api.example/poll/1' });
-    tick(10000); // first poll fires at timer(10000, 20000)
+    await vi.advanceTimersByTimeAsync(10000); // first poll fires at timer(10000, 20000)
 
     const poll = httpMock.expectOne('https://api.example/poll/1');
     expect(poll.request.method).toBe('GET');
@@ -288,14 +310,14 @@ describe('UploadComponent (audio-submission)', () => {
       { output: true, input: { toastId: '1', nameZH: 'X' } },
       { status: 200, statusText: 'OK' }
     );
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(dialogSpy.disablePending).toHaveBeenCalledWith(1);
     expect(dialogSpy.toastSuccess).toHaveBeenCalledWith('X 上傳成功');
     expect(configSpy.reloadConfig).toHaveBeenCalled();
-  }));
+  });
 
-  it('Scenario: Backend output=false — surfaces an error toast and adds no extra reset/redirect', fakeAsync(() => {
+  it('Scenario: Backend output=false — surfaces an error toast and adds no extra reset/redirect', async () => {
     fillValidForm();
     component.config = makeFullConfig({ name: 'template' });
     component.OnSubmit();
@@ -304,20 +326,20 @@ describe('UploadComponent (audio-submission)', () => {
     expect(routerSpy.navigate).toHaveBeenCalledTimes(1);
 
     httpMock.expectOne(API).flush({ statusQueryGetUri: 'https://api.example/poll/1' });
-    tick(10000);
+    await vi.advanceTimersByTimeAsync(10000);
     httpMock
       .expectOne('https://api.example/poll/1')
       .flush(
         { output: false, input: { toastId: '1', nameZH: 'X' } },
         { status: 200, statusText: 'OK' }
       );
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(dialogSpy.toastError).toHaveBeenCalledWith('X 上傳失敗');
     expect(dialogSpy.toastSuccess).not.toHaveBeenCalled();
     // The failure callback does not trigger a second navigation.
     expect(routerSpy.navigate).toHaveBeenCalledTimes(1);
-  }));
+  });
 
   // ----- Submission result feedback: error responses by status -----
 
@@ -328,41 +350,41 @@ describe('UploadComponent (audio-submission)', () => {
     flush(httpMock.expectOne(API));
   }
 
-  it('Scenario: 400 error -> toastError "上傳失敗，欄位錯誤"', fakeAsync(() => {
+  it('Scenario: 400 error -> toastError "上傳失敗，欄位錯誤"', async () => {
     submitThenFail((req) => req.flush('bad', { status: 400, statusText: 'Bad Request' }));
-    tick();
-    expect(dialogSpy.toastError).toHaveBeenCalledWith(jasmine.stringMatching('上傳失敗，欄位錯誤'));
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dialogSpy.toastError).toHaveBeenCalledWith(expect.stringMatching('上傳失敗，欄位錯誤'));
+  });
 
-  it('Scenario: status 0 (browser timeout) -> toastError "上傳回應超時"', fakeAsync(() => {
+  it('Scenario: status 0 (browser timeout) -> toastError "上傳回應超時"', async () => {
     submitThenFail((req) => req.error(new ProgressEvent('error'), { status: 0, statusText: '' }));
-    tick();
-    expect(dialogSpy.toastError).toHaveBeenCalledWith(jasmine.stringMatching('上傳回應超時'));
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dialogSpy.toastError).toHaveBeenCalledWith(expect.stringMatching('上傳回應超時'));
+  });
 
-  it('Scenario: 408 error -> toastError "上傳回應超時"', fakeAsync(() => {
+  it('Scenario: 408 error -> toastError "上傳回應超時"', async () => {
     submitThenFail((req) => req.flush('timeout', { status: 408, statusText: 'Request Timeout' }));
-    tick();
-    expect(dialogSpy.toastError).toHaveBeenCalledWith(jasmine.stringMatching('上傳回應超時'));
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dialogSpy.toastError).toHaveBeenCalledWith(expect.stringMatching('上傳回應超時'));
+  });
 
-  it('Scenario: 500 error -> toastError "上傳失敗，伺服器錯誤"', fakeAsync(() => {
+  it('Scenario: 500 error -> toastError "上傳失敗，伺服器錯誤"', async () => {
     submitThenFail((req) => req.flush('boom', { status: 500, statusText: 'Server Error' }));
-    tick();
+    await vi.advanceTimersByTimeAsync(0);
     expect(dialogSpy.toastError).toHaveBeenCalledWith(
-      jasmine.stringMatching('上傳失敗，伺服器錯誤')
+      expect.stringMatching('上傳失敗，伺服器錯誤')
     );
-  }));
+  });
 
-  it('Scenario: other status -> toastWarning "上傳回應異常"', fakeAsync(() => {
+  it('Scenario: other status -> toastWarning "上傳回應異常"', async () => {
     submitThenFail((req) => req.flush('weird', { status: 503, statusText: 'Unavailable' }));
-    tick();
-    expect(dialogSpy.toastWarning).toHaveBeenCalledWith(jasmine.stringMatching('上傳回應異常'));
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dialogSpy.toastWarning).toHaveBeenCalledWith(expect.stringMatching('上傳回應異常'));
+  });
 
   // ----- Post-submit redirect to live preview -----
 
-  it('Scenario: Redirecting after submit — resets the form and navigates with liveUpdate=1', fakeAsync(() => {
+  it('Scenario: Redirecting after submit — resets the form and navigates with liveUpdate=1', async () => {
     fillValidForm();
     component.config = makeFullConfig({ name: 'template' });
     component.OnSubmit();
@@ -375,8 +397,8 @@ describe('UploadComponent (audio-submission)', () => {
     });
 
     httpMock.expectOne(API).flush({});
-    tick();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
   // ----- Backend warm-up -----
 

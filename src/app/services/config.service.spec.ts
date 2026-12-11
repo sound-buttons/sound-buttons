@@ -17,7 +17,10 @@ describe('ConfigService', () => {
   let colorService: ColorService;
 
   beforeEach(() => {
-    const audioSpy = jasmine.createSpyObj<AudioService>('AudioService', ['add', 'play']);
+    const audioSpy = {
+      add: vi.fn().mockName('AudioService.add'),
+      play: vi.fn().mockName('AudioService.play'),
+    };
     TestBed.configureTestingModule({
       imports: [],
       providers: [
@@ -59,7 +62,7 @@ describe('ConfigService', () => {
   });
 
   it('getConfig re-instantiates Buttons/ButtonGroups/introButton, applies color, resolves intro', () => {
-    const setColor = spyOnProperty(colorService, 'color', 'set').and.callThrough();
+    const setColor = vi.spyOn(colorService, 'color', 'set');
     const configs: IConfig[] = [makeBriefConfig({ name: 'chara', fullConfigURL: 'full.json' })];
 
     let result: IFullConfig | undefined;
@@ -85,9 +88,9 @@ describe('ConfigService', () => {
       ],
     } as unknown as IFullConfig);
 
-    expect(result!.introButton instanceof Button).toBeTrue();
-    expect(result!.buttonGroups![0] instanceof ButtonGroup).toBeTrue();
-    expect(result!.buttonGroups![0].buttons[0] instanceof Button).toBeTrue();
+    expect(result!.introButton instanceof Button).toBe(true);
+    expect(result!.buttonGroups![0] instanceof ButtonGroup).toBe(true);
+    expect(result!.buttonGroups![0].buttons[0] instanceof Button).toBe(true);
     // Known latent bug pinned by the harness: getConfig resolves the
     // multilingual intro on `source.intro` but returns the shallow-copied `target`,
     // so the returned config keeps the original intro object rather than the string.
@@ -99,8 +102,12 @@ describe('ConfigService', () => {
   });
 
   it('getConfig uses liveUpdateURL when isLiveUpdate is enabled', () => {
-    spyOn(service, 'reloadConfig'); // avoid the setter's reload side effect here
-    (service as unknown as { _isLiveUpdate: boolean })._isLiveUpdate = true;
+    vi.spyOn(service, 'reloadConfig').mockReturnValue(undefined); // avoid the setter's reload side effect here
+    (
+      service as unknown as {
+        _isLiveUpdate: boolean;
+      }
+    )._isLiveUpdate = true;
     const configs: IConfig[] = [
       makeBriefConfig({ name: 'chara', fullConfigURL: 'full.json', liveUpdateURL: 'live.json' }),
     ];
@@ -113,7 +120,7 @@ describe('ConfigService', () => {
   });
 
   it('name setter triggers reloadConfig', () => {
-    const reload = spyOn(service, 'reloadConfig');
+    const reload = vi.spyOn(service, 'reloadConfig').mockReturnValue(undefined);
     service.name = 'newName';
 
     expect(service.name).toBe('newName');
@@ -121,7 +128,7 @@ describe('ConfigService', () => {
   });
 
   it('isLiveUpdate setter reloads only when the value actually changes', () => {
-    const reload = spyOn(service, 'reloadConfig');
+    const reload = vi.spyOn(service, 'reloadConfig').mockReturnValue(undefined);
 
     service.isLiveUpdate = true;
     expect(reload).toHaveBeenCalledTimes(1);
@@ -131,7 +138,11 @@ describe('ConfigService', () => {
   });
 
   it('reloadConfig loads brief + full config, stores it and emits OnConfigChanged', () => {
-    (service as unknown as { _name: string })._name = 'chara';
+    (
+      service as unknown as {
+        _name: string;
+      }
+    )._name = 'chara';
     const emitted: Array<IFullConfig | undefined> = [];
     service.OnConfigChanged.subscribe((c) => emitted.push(c));
 
@@ -147,7 +158,7 @@ describe('ConfigService', () => {
   });
 
   it('resetConfig clears state, resets color and emits undefined', () => {
-    const resetColor = spyOn(colorService, 'resetColor').and.callThrough();
+    const resetColor = vi.spyOn(colorService, 'resetColor');
     const emitted: Array<IFullConfig | undefined> = [];
     service.OnConfigChanged.subscribe((c) => emitted.push(c));
 
@@ -155,7 +166,7 @@ describe('ConfigService', () => {
 
     expect(service.config).toBeUndefined();
     expect(service.name).toBe('');
-    expect(service.isLiveUpdate).toBeFalse();
+    expect(service.isLiveUpdate).toBe(false);
     expect(resetColor).toHaveBeenCalled();
     expect(emitted).toEqual([undefined]);
   });

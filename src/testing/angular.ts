@@ -1,4 +1,5 @@
 import { EventEmitter } from '@angular/core';
+import type { Mock } from 'vitest';
 import { TranslatePipe, provideTranslateService } from '@ngx-translate/core';
 import { DialogService } from '../app/services/dialog.service';
 
@@ -15,25 +16,29 @@ export function translateTestingProviders() {
   return provideTranslateService();
 }
 
-export type DialogServiceSpy = jasmine.SpyObj<DialogService>;
+type DialogServiceMethods =
+  | 'disablePending'
+  | 'toastPending'
+  | 'toastError'
+  | 'toastWarning'
+  | 'toastSuccess'
+  | 'clearPending';
+
+export type DialogServiceSpy = DialogService & {
+  [K in DialogServiceMethods]: Mock<DialogService[K]>;
+};
 
 /** A spy double for DialogService with real EventEmitters for modal channels. */
 export function makeDialogServiceSpy(): DialogServiceSpy {
-  const spy = jasmine.createSpyObj<DialogService>(
-    'DialogService',
-    [
-      'disablePending',
-      'toastPending',
-      'toastError',
-      'toastWarning',
-      'toastSuccess',
-      'clearPending',
-    ],
-    {
-      showModal: new EventEmitter<{ title: string; message: string }>(),
-      onHideModal: new EventEmitter(),
-    }
-  );
-  spy.toastPending.and.returnValue(1);
-  return spy;
+  const spy = {
+    disablePending: vi.fn(),
+    toastPending: vi.fn().mockReturnValue(1),
+    toastError: vi.fn(),
+    toastWarning: vi.fn(),
+    toastSuccess: vi.fn(),
+    clearPending: vi.fn(),
+    showModal: new EventEmitter<{ title: string; message: string }>(),
+    onHideModal: new EventEmitter(),
+  };
+  return spy as unknown as DialogServiceSpy;
 }

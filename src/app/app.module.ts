@@ -5,7 +5,6 @@ import { BrowserModule } from '@angular/platform-browser';
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { CollapseModule } from 'ngx-bootstrap/collapse';
 import { ButtonsModule } from 'ngx-bootstrap/buttons';
 import { ModalModule } from 'ngx-bootstrap/modal';
@@ -66,7 +65,6 @@ declare global {
     AudioControlComponent,
     ButtonFilterPipe,
     ContextMenuComponent,
-    ContextMenuTriggerDirective,
     CharaImageComponent,
   ],
   bootstrap: [AppComponent],
@@ -79,12 +77,12 @@ declare global {
     ReactiveFormsModule,
     FormsModule,
     OverlayModule,
-    BrowserAnimationsModule,
     CollapseModule,
     ToastrModule.forRoot(TOASTR_CONFIG),
     TypeaheadModule,
     TranslatePipe,
     ScrollToTopButtonComponent,
+    ContextMenuTriggerDirective,
   ],
   providers: [
     { provide: EnvironmentToken, useValue: environment },

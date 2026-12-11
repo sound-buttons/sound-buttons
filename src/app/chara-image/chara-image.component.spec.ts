@@ -10,7 +10,7 @@ describe('CharaImageComponent', () => {
 
   beforeEach(() => {
     // Control the 4000ms cycling interval started in the constructor.
-    jasmine.clock().install();
+    vi.useFakeTimers();
 
     TestBed.configureTestingModule({
       declarations: [CharaImageComponent],
@@ -20,7 +20,7 @@ describe('CharaImageComponent', () => {
     component = fixture.componentInstance;
   });
 
-  afterEach(() => jasmine.clock().uninstall());
+  afterEach(() => vi.useRealTimers());
 
   describe('Requirement: Cycling character image', () => {
     it('Scenario: Single image — string input strips the .png extension before building sources', () => {
@@ -75,18 +75,18 @@ describe('CharaImageComponent', () => {
       expect(component.nowDisplayImg).toBe(0);
       expect(backClasses()).toEqual([false, true, true]);
 
-      jasmine.clock().tick(4000);
+      vi.advanceTimersByTime(4000);
       fixture.detectChanges();
       expect(component.nowDisplayImg).toBe(1);
       expect(backClasses()).toEqual([true, false, true]);
 
-      jasmine.clock().tick(4000);
+      vi.advanceTimersByTime(4000);
       fixture.detectChanges();
       expect(component.nowDisplayImg).toBe(2);
       expect(backClasses()).toEqual([true, true, false]);
 
       // Wraps back to the first image.
-      jasmine.clock().tick(4000);
+      vi.advanceTimersByTime(4000);
       fixture.detectChanges();
       expect(component.nowDisplayImg).toBe(0);
       expect(backClasses()).toEqual([false, true, true]);

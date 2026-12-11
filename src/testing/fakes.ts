@@ -1,3 +1,5 @@
+import type { Mock } from 'vitest';
+
 // Reusable fakes/spies for browser globals and media, so specs stay hermetic
 // and deterministic (no real network, clipboard, navigation, audio, or analytics).
 
@@ -65,15 +67,15 @@ export function installFakeAudio(): { created: FakeAudio[]; restore: () => void 
 }
 
 /** Install a `gtag` spy and return it. */
-export function installGtagSpy(): jasmine.Spy {
-  const spy = jasmine.createSpy('gtag');
+export function installGtagSpy(): Mock {
+  const spy = vi.fn();
   (window as unknown as { gtag: unknown }).gtag = spy;
   return spy;
 }
 
 /** Spy on `navigator.clipboard.writeText`. */
-export function spyClipboard(): jasmine.Spy {
-  const spy = jasmine.createSpy('writeText').and.resolveTo();
+export function spyClipboard(): Mock {
+  const spy = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: spy },
     configurable: true,
@@ -82,6 +84,6 @@ export function spyClipboard(): jasmine.Spy {
 }
 
 /** Spy on `window.open`. */
-export function spyWindowOpen(): jasmine.Spy {
-  return spyOn(window, 'open').and.returnValue(null);
+export function spyWindowOpen(): Mock {
+  return vi.spyOn(window, 'open').mockReturnValue(null) as unknown as Mock;
 }

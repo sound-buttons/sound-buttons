@@ -9,19 +9,19 @@ is caught by a failing test.
 ## Running the tests
 
 ```bash
-# Local interactive run (Chrome)
+# Local watch-mode run
 npm test
 
-# Headless run with coverage + thresholds (CI parity).
-# On Chromium-only hosts (e.g. Fedora Kinoite) point CHROME_BIN at chromium:
-CHROME_BIN=$(which chromium-browser) npm run test:ci
+# Single run with coverage + thresholds (CI parity)
+npm run test:ci
 ```
 
-- Headless execution uses the `ChromeHeadlessNoSandbox` launcher in
-  `karma.conf.js` (base `ChromeHeadless` + `--no-sandbox --disable-gpu`). Karma
-  resolves the browser binary from `CHROME_BIN`, so Google Chrome is not
-  required.
-- `npm run test:ci` enforces coverage thresholds: a **70%** global floor
+- Tests run on Vitest through the `@angular/build:unit-test` builder, in a
+  `jsdom` environment configured by `vitest.config.mts`, so no browser binary is
+  required. `src/test-setup.ts` holds global test setup, and spies are restored
+  after every test (`restoreMocks: true`).
+- `npm run test:ci` enforces coverage thresholds (V8 provider, configured in
+  `vitest.config.mts`): a **70%** global floor
   (statements/branches/functions/lines) plus stricter per-file floors for the
   behaviour-critical units (`context-menu`, `share.service`, `audio.service`,
   `config.service`, `upload.component`). The run fails if any threshold is unmet.
@@ -40,12 +40,12 @@ CHROME_BIN=$(which chromium-browser) npm run test:ci
 
 | Metric | Coverage |
 | ------ | -------- |
-| Statements | ~95% |
-| Branches | ~80% |
-| Functions | ~95% |
-| Lines | ~95% |
+| Statements | ~91% |
+| Branches | ~85% |
+| Functions | ~86% |
+| Lines | ~94% |
 
-(209 specs.) See `coverage/sound-buttons/` after a run for the full report.
+(212 specs, measured with the V8 provider.) See `coverage/sound-buttons/` after a run for the full report.
 
 ## Spec → test traceability
 

@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -18,9 +19,9 @@ describe('HomePageComponent', () => {
   let fixture: ComponentFixture<HomePageComponent>;
   let component: HomePageComponent;
 
-  let configService: jasmine.SpyObj<ConfigService>;
-  let displayService: jasmine.SpyObj<DisplayService>;
-  let seoService: jasmine.SpyObj<SEOService>;
+  let configService: MockedObject<ConfigService>;
+  let displayService: MockedObject<DisplayService>;
+  let seoService: MockedObject<SEOService>;
 
   // A hand-rolled ColorService fake so the property setter is observable.
   let appliedColor: IColor;
@@ -41,14 +42,20 @@ describe('HomePageComponent', () => {
       },
     } as unknown as ColorService;
 
-    configService = jasmine.createSpyObj<ConfigService>('ConfigService', [
-      'getBriefConfig',
-      'resetConfig',
-    ]);
-    configService.getBriefConfig.and.returnValue(of(configs));
+    configService = {
+      getBriefConfig: vi.fn().mockName('ConfigService.getBriefConfig'),
+      resetConfig: vi.fn().mockName('ConfigService.resetConfig'),
+    } as unknown as MockedObject<ConfigService>;
+    configService.getBriefConfig.mockReturnValue(of(configs));
 
-    displayService = jasmine.createSpyObj<DisplayService>('DisplayService', ['setFilterText']);
-    seoService = jasmine.createSpyObj<SEOService>('SEOService', ['setTitle', 'setUrl', 'setImage']);
+    displayService = {
+      setFilterText: vi.fn().mockName('DisplayService.setFilterText'),
+    } as unknown as MockedObject<DisplayService>;
+    seoService = {
+      setTitle: vi.fn().mockName('SEOService.setTitle'),
+      setUrl: vi.fn().mockName('SEOService.setUrl'),
+      setImage: vi.fn().mockName('SEOService.setImage'),
+    } as unknown as MockedObject<SEOService>;
 
     TestBed.configureTestingModule({
       imports: [RouterTestingModule],
@@ -85,7 +92,9 @@ describe('HomePageComponent', () => {
       // bound commands are exposed through the `routerLinkInput` signal.
       const routerLinkOf = (card: (typeof linkedCards)[number]): unknown[] =>
         (
-          card.injector.get(RouterLink) as unknown as { routerLinkInput: () => unknown[] }
+          card.injector.get(RouterLink) as unknown as {
+            routerLinkInput: () => unknown[];
+          }
         ).routerLinkInput();
       expect(routerLinkOf(linkedCards[0])).toContain('alpha');
       expect(routerLinkOf(linkedCards[1])).toContain('beta');

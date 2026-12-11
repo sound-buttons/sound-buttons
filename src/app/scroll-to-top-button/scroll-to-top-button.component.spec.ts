@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -7,7 +8,7 @@ import { ScrollToTopButtonComponent } from './scroll-to-top-button.component';
 describe('ScrollToTopButtonComponent', () => {
   let fixture: ComponentFixture<ScrollToTopButtonComponent>;
   let component: ScrollToTopButtonComponent;
-  let scrollSpy: jasmine.Spy;
+  let scrollSpy: Mock;
   const originalScrollY = window.scrollY;
 
   function setScrollY(value: number): void {
@@ -16,7 +17,7 @@ describe('ScrollToTopButtonComponent', () => {
 
   beforeEach(() => {
     // window.scroll is invoked in ngAfterViewInit and onClick; stub it out.
-    scrollSpy = spyOn(window, 'scroll');
+    scrollSpy = vi.spyOn(window, 'scroll').mockReturnValue(undefined);
 
     TestBed.configureTestingModule({
       imports: [ScrollToTopButtonComponent],
@@ -40,7 +41,7 @@ describe('ScrollToTopButtonComponent', () => {
       setScrollY(0);
       window.dispatchEvent(new Event('scroll'));
       fixture.detectChanges();
-      expect(component.show).toBeFalse();
+      expect(component.show).toBe(false);
       expect(button.style.visibility).toBe('hidden');
       expect(button.style.opacity).toBe('0');
 
@@ -48,26 +49,26 @@ describe('ScrollToTopButtonComponent', () => {
       setScrollY(300);
       window.dispatchEvent(new Event('scroll'));
       fixture.detectChanges();
-      expect(component.show).toBeFalse();
+      expect(component.show).toBe(false);
 
       // Past the threshold it becomes visible.
       setScrollY(301);
       window.dispatchEvent(new Event('scroll'));
       fixture.detectChanges();
-      expect(component.show).toBeTrue();
+      expect(component.show).toBe(true);
       expect(button.style.visibility).toBe('visible');
       expect(button.style.opacity).toBe('1');
     });
 
     it('Scenario: Scrolling to top — clicking the button smooth-scrolls to the top', () => {
       fixture.detectChanges();
-      scrollSpy.calls.reset(); // ignore the ngAfterViewInit scroll-to-top
+      scrollSpy.mockClear(); // ignore the ngAfterViewInit scroll-to-top
 
       const button = fixture.debugElement.query(By.css('button')).nativeElement as HTMLElement;
       button.click();
 
       expect(scrollSpy).toHaveBeenCalledWith(
-        jasmine.objectContaining({ top: 0, left: 0, behavior: 'smooth' })
+        expect.objectContaining({ top: 0, left: 0, behavior: 'smooth' })
       );
     });
 
@@ -85,7 +86,7 @@ describe('ScrollToTopButtonComponent', () => {
 
       setScrollY(500);
       window.dispatchEvent(new Event('scroll'));
-      expect(component.show).toBeFalse();
+      expect(component.show).toBe(false);
     });
   });
 });

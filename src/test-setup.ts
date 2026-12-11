@@ -1,16 +1,7 @@
-// This file is required by karma.conf.js and loads recursively all the .spec and framework files
+// Global Vitest setup, loaded by the `@angular/build:unit-test` builder after it
+// has initialised the Angular testing environment.
 
-import 'zone.js/testing';
-import { getTestBed, ComponentFixture } from '@angular/core/testing';
-import {
-  BrowserDynamicTestingModule,
-  platformBrowserDynamicTesting,
-} from '@angular/platform-browser-dynamic/testing';
-
-// First, initialize the Angular testing environment.
-getTestBed().initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting(), {
-  teardown: { destroyAfterEach: false },
-});
+import { ComponentFixture } from '@angular/core/testing';
 
 // Angular 21 changed ComponentFixture.detectChanges() to only refresh views that
 // are already flagged dirty; state mutated outside a change-detection cycle (a

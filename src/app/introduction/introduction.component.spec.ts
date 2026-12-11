@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -13,19 +14,20 @@ import { makeButton, makeFullConfig } from '../../testing/fixtures';
 describe('IntroductionComponent', () => {
   let fixture: ComponentFixture<IntroductionComponent>;
   let component: IntroductionComponent;
-  let audioService: jasmine.SpyObj<AudioService>;
-  let configService: jasmine.SpyObj<ConfigService>;
+  let audioService: MockedObject<AudioService>;
+  let configService: MockedObject<ConfigService>;
 
   function setup(queryParams: Record<string, string> = {}) {
-    audioService = jasmine.createSpyObj<AudioService>('AudioService', [
-      'add',
-      'play',
-      'isPaused',
-      'isPlaying',
-    ]);
-    configService = jasmine.createSpyObj<ConfigService>('ConfigService', ['reloadConfig'], {
+    audioService = {
+      add: vi.fn().mockName('AudioService.add'),
+      play: vi.fn().mockName('AudioService.play'),
+      isPaused: vi.fn().mockName('AudioService.isPaused'),
+      isPlaying: vi.fn().mockName('AudioService.isPlaying'),
+    } as unknown as MockedObject<AudioService>;
+    configService = {
+      reloadConfig: vi.fn().mockName('ConfigService.reloadConfig'),
       config: makeFullConfig({ fullName: 'Chara Full Name' }),
-    });
+    } as unknown as MockedObject<ConfigService>;
 
     const queryParamMap: ParamMap = convertToParamMap(queryParams);
 
@@ -88,7 +90,7 @@ describe('IntroductionComponent', () => {
       component.button = makeButton({ text: 'Self intro' });
       fixture.detectChanges();
 
-      expect(component.isLiveUpdate).toBeTrue();
+      expect(component.isLiveUpdate).toBe(true);
       expect(fixture.debugElement.query(By.css('.info button'))).toBeNull();
     });
 
@@ -103,8 +105,8 @@ describe('IntroductionComponent', () => {
   describe('Requirement: Introduction interactions', () => {
     it('Scenario: Playing the sample button — adds and plays when not paused and not playing', () => {
       setup();
-      audioService.isPaused.and.returnValue(false);
-      audioService.isPlaying.and.returnValue(false);
+      audioService.isPaused.mockReturnValue(false);
+      audioService.isPlaying.mockReturnValue(false);
       const btn = makeButton({ id: 'sample' });
 
       component.buttonClick(new MouseEvent('click'), btn);
@@ -115,8 +117,8 @@ describe('IntroductionComponent', () => {
 
     it('Scenario: Playing the sample button — does not play when already playing', () => {
       setup();
-      audioService.isPaused.and.returnValue(false);
-      audioService.isPlaying.and.returnValue(true);
+      audioService.isPaused.mockReturnValue(false);
+      audioService.isPlaying.mockReturnValue(true);
 
       component.buttonClick(new MouseEvent('click'), makeButton());
 
@@ -126,23 +128,23 @@ describe('IntroductionComponent', () => {
 
     it('Scenario: Toggling expansion — expanding smooth-scrolls to the top', () => {
       setup();
-      const scrollSpy: jasmine.Spy = spyOn(window, 'scroll');
+      const scrollSpy: Mock = vi.spyOn(window, 'scroll').mockReturnValue(undefined);
 
       component.iconClick();
-      expect(component.expanded).toBeTrue();
+      expect(component.expanded).toBe(true);
       expect(scrollSpy).toHaveBeenCalledWith(
-        jasmine.objectContaining({ top: 0, left: 0, behavior: 'smooth' })
+        expect.objectContaining({ top: 0, left: 0, behavior: 'smooth' })
       );
 
       // Collapsing again does not scroll.
       component.iconClick();
-      expect(component.expanded).toBeFalse();
+      expect(component.expanded).toBe(false);
       expect(scrollSpy).toHaveBeenCalledTimes(1);
     });
 
     it('reloadConfig delegates to ConfigService and refreshes initTime via callback', () => {
       setup();
-      configService.reloadConfig.and.callFake((cb?: (r: never) => void) =>
+      configService.reloadConfig.mockImplementation((cb?: (r: never) => void) =>
         cb?.(undefined as never)
       );
       const before = component.initTime;

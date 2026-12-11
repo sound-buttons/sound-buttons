@@ -1,9 +1,10 @@
+import type { Mock, MockedObject } from 'vitest';
 // Capabilities: sound-button-grid, audio-playback.
 // Behaviour-preservation harness for the grid component. Assertions mirror the
 // scenarios in openspec/specs/sound-button-grid/spec.md and the click-to-play
 // flow from openspec/specs/audio-playback/spec.md.
 
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EventEmitter } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { OverlayModule } from '@angular/cdk/overlay';
@@ -22,46 +23,52 @@ import { translateTestingImports, translateTestingProviders } from '../../testin
 import { makeButton, makeIButtonGroup } from '../../testing/fixtures';
 
 describe('SoundButtonsComponent', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ advanceTimeDelta: 1, shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<SoundButtonsComponent>;
   let comp: SoundButtonsComponent;
-  let displaySpy: jasmine.SpyObj<DisplayService>;
-  let configSpy: jasmine.SpyObj<ConfigService>;
-  let audioSpy: jasmine.SpyObj<AudioService>;
+  let displaySpy: MockedObject<DisplayService>;
+  let configSpy: MockedObject<ConfigService>;
+  let audioSpy: MockedObject<AudioService>;
   let displayChanged: EventEmitter<string>;
   let configChanged: EventEmitter<IFullConfig | undefined>;
-  let tocInit: jasmine.Spy;
-  let tocRefresh: jasmine.Spy;
+  let tocInit: Mock;
+  let tocRefresh: Mock;
 
   function setup(filterText = ''): void {
     displayChanged = new EventEmitter<string>();
     configChanged = new EventEmitter<IFullConfig | undefined>();
 
-    displaySpy = jasmine.createSpyObj<DisplayService>(
-      'DisplayService',
-      ['getFilterText', 'setFilterText'],
-      { OnConfigChanged: displayChanged }
-    );
-    displaySpy.getFilterText.and.returnValue(filterText);
+    displaySpy = {
+      getFilterText: vi.fn().mockName('DisplayService.getFilterText'),
+      setFilterText: vi.fn().mockName('DisplayService.setFilterText'),
+      OnConfigChanged: displayChanged,
+    } as unknown as MockedObject<DisplayService>;
+    displaySpy.getFilterText.mockReturnValue(filterText);
 
-    configSpy = jasmine.createSpyObj<ConfigService>('ConfigService', [], {
+    configSpy = {
       OnConfigChanged: configChanged,
-    });
+    } as unknown as MockedObject<ConfigService>;
 
-    audioSpy = jasmine.createSpyObj<AudioService>('AudioService', [
-      'add',
-      'isPaused',
-      'isPlaying',
-      'play',
-    ]);
-    audioSpy.isPaused.and.returnValue(false);
-    audioSpy.isPlaying.and.returnValue(false);
+    audioSpy = {
+      add: vi.fn().mockName('AudioService.add'),
+      isPaused: vi.fn().mockName('AudioService.isPaused'),
+      isPlaying: vi.fn().mockName('AudioService.isPlaying'),
+      play: vi.fn().mockName('AudioService.play'),
+    } as unknown as MockedObject<AudioService>;
+    audioSpy.isPaused.mockReturnValue(false);
+    audioSpy.isPlaying.mockReturnValue(false);
 
-    tocInit = spyOn(tocbot, 'init').and.stub();
-    tocRefresh = spyOn(tocbot, 'refresh').and.stub();
+    tocInit = vi.spyOn(tocbot, 'init').mockImplementation(() => {});
+    tocRefresh = vi.spyOn(tocbot, 'refresh').mockImplementation(() => {});
 
     TestBed.configureTestingModule({
-      imports: [OverlayModule, ...translateTestingImports()],
-      declarations: [SoundButtonsComponent, ButtonFilterPipe, ContextMenuTriggerDirective],
+      imports: [OverlayModule, ContextMenuTriggerDirective, ...translateTestingImports()],
+      declarations: [SoundButtonsComponent, ButtonFilterPipe],
       providers: [
         ButtonFilterPipe,
         { provide: DisplayService, useValue: displaySpy },
@@ -176,7 +183,7 @@ describe('SoundButtonsComponent', () => {
 
     const alert = fixture.debugElement.query(By.css('.alert.alert-warning'));
     expect(alert).not.toBeNull();
-    expect(comp.isFilteredEmpty()).toBeTrue();
+    expect(comp.isFilteredEmpty()).toBe(true);
   });
 
   it('does not show the no-results alert when at least one button matches', () => {
@@ -188,7 +195,7 @@ describe('SoundButtonsComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.debugElement.query(By.css('.alert.alert-warning'))).toBeNull();
-    expect(comp.isFilteredEmpty()).toBeFalse();
+    expect(comp.isFilteredEmpty()).toBe(false);
   });
 
   // --- Requirement: Per-button grid column span ---
@@ -228,20 +235,22 @@ describe('SoundButtonsComponent', () => {
     // Scenario: Click-to-play flow (plays only when neither paused nor playing)
     it('adds the button and plays when neither paused nor playing', () => {
       setup();
-      audioSpy.isPaused.and.returnValue(false);
-      audioSpy.isPlaying.and.returnValue(false);
+      audioSpy.isPaused.mockReturnValue(false);
+      audioSpy.isPlaying.mockReturnValue(false);
       const btn = makeButton({ id: 'p' });
 
       comp.buttonClick(evt, btn);
 
-      expect(audioSpy.add).toHaveBeenCalledOnceWith(btn);
+      expect(audioSpy.add).toHaveBeenCalledTimes(1);
+
+      expect(audioSpy.add).toHaveBeenCalledWith(btn);
       expect(audioSpy.play).toHaveBeenCalledTimes(1);
     });
 
     it('adds but does not play when already paused', () => {
       setup();
-      audioSpy.isPaused.and.returnValue(true);
-      audioSpy.isPlaying.and.returnValue(false);
+      audioSpy.isPaused.mockReturnValue(true);
+      audioSpy.isPlaying.mockReturnValue(false);
 
       comp.buttonClick(evt, makeButton());
 
@@ -251,8 +260,8 @@ describe('SoundButtonsComponent', () => {
 
     it('adds but does not play when already playing', () => {
       setup();
-      audioSpy.isPaused.and.returnValue(false);
-      audioSpy.isPlaying.and.returnValue(true);
+      audioSpy.isPaused.mockReturnValue(false);
+      audioSpy.isPlaying.mockReturnValue(true);
 
       comp.buttonClick(evt, makeButton());
 
@@ -263,8 +272,8 @@ describe('SoundButtonsComponent', () => {
     // Clicking the rendered button triggers buttonClick with that button.
     it('clicking a rendered button calls buttonClick -> audioService.add', () => {
       setup();
-      audioSpy.isPaused.and.returnValue(false);
-      audioSpy.isPlaying.and.returnValue(false);
+      audioSpy.isPaused.mockReturnValue(false);
+      audioSpy.isPlaying.mockReturnValue(false);
       const btn = makeButton({ id: 'dom', text: 'DomBtn' });
       comp.buttonGroups = [makeIButtonGroup({ name: 'G', buttons: [btn] })];
       fixture.detectChanges();
@@ -273,7 +282,9 @@ describe('SoundButtonsComponent', () => {
         fixture.debugElement.query(By.css('button.btn-primary')).nativeElement as HTMLButtonElement
       ).click();
 
-      expect(audioSpy.add).toHaveBeenCalledOnceWith(btn);
+      expect(audioSpy.add).toHaveBeenCalledTimes(1);
+
+      expect(audioSpy.add).toHaveBeenCalledWith(btn);
       expect(audioSpy.play).toHaveBeenCalledTimes(1);
     });
   });
@@ -286,42 +297,42 @@ describe('SoundButtonsComponent', () => {
     fixture.detectChanges(); // triggers ngAfterViewInit via lifecycle
 
     expect(tocInit).toHaveBeenCalled();
-    const settings = tocInit.calls.mostRecent().args[0] as Record<string, unknown>;
+    const settings = vi.mocked(tocInit).mock.lastCall![0] as Record<string, unknown>;
     expect(settings.tocSelector).toBe('#toc');
     expect(settings.contentSelector).toBe('app-sound-buttons');
     expect(settings.headingSelector).toBe('h2');
-    expect(settings.scrollSmooth).toBeFalse();
+    expect(settings.scrollSmooth).toBe(false);
     expect(settings.headingsOffset).toBe(63);
   });
 
   // Scenario: Refreshing the TOC on changes (display service filter change)
-  it('refreshes the TOC (deferred) when the display OnConfigChanged fires', fakeAsync(() => {
+  it('refreshes the TOC (deferred) when the display OnConfigChanged fires', async () => {
     setup();
     // Initialise through the framework so ngOnInit runs exactly once; a manual
     // ngOnInit() call would be re-invoked by the Angular 21 scheduler on the next
     // change-detection pass, re-seeding filterText from getFilterText().
     fixture.detectChanges();
-    tocRefresh.calls.reset();
+    tocRefresh.mockClear();
 
     displayChanged.emit('new-filter');
     expect(tocRefresh).not.toHaveBeenCalled(); // deferred via setTimeout(0)
-    tick(0);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(tocRefresh).toHaveBeenCalled();
     expect(comp.filterText).toBe('new-filter');
-  }));
+  });
 
   // Scenario: Refreshing the TOC on changes (config change)
-  it('refreshes the TOC (deferred) when the config OnConfigChanged fires', fakeAsync(() => {
+  it('refreshes the TOC (deferred) when the config OnConfigChanged fires', async () => {
     setup();
     fixture.detectChanges();
-    tocRefresh.calls.reset();
+    tocRefresh.mockClear();
 
     configChanged.emit(undefined);
-    tick(0);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(tocRefresh).toHaveBeenCalled();
-  }));
+  });
 
   it('seeds filterText from DisplayService.getFilterText on init', () => {
     setup('seeded');

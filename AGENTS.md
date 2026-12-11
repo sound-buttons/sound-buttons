@@ -16,8 +16,8 @@ URLs, or direct audio/video file uploads, generating buttons automatically.
 
 ## Tech Stack
 
-- **Framework**: Angular 22 (`@angular/*` `^22.2.3`) with TypeScript `~6.0.3`
-- **UI**: Bootstrap 5 (`bootstrap` `^5.3.8`), `ngx-bootstrap` `^22.0.0`,
+- **Framework**: Angular 22 (`@angular/*` `^22.3.3`) with TypeScript `~6.0.3`
+- **UI**: Bootstrap 5 (`bootstrap` `^5.3.9`), `ngx-bootstrap` `22.0.1`,
   `bootstrap-icons`, `ngx-toastr` `20.0.5` (archived upstream, so its Angular
   peer range is forced via `overrides`), a CDK Overlay based directive for the
   right-click context menu, `tocbot` for table-of-contents
@@ -25,7 +25,8 @@ URLs, or direct audio/video file uploads, generating buttons automatically.
 - **Styling**: SCSS (component styles and global `src/styles.scss`); a Bootswatch
   theme lives in `src/assets/style/`
 - **Reactive**: RxJS `~7.8`
-- **Build/test tooling**: Angular CLI 22, ESLint + Prettier, Karma + Jasmine,
+- **Build/test tooling**: Angular CLI 22 with the esbuild `@angular/build`
+  builders, ESLint + Prettier, Vitest (jsdom),
   `ts-node` (for the env config script), `wrangler` (Cloudflare Worker)
 - **Backend (separate repos)**: Azure Functions API; audio stored in Azure Blob
   Storage. Hosting: GitHub Pages + Cloudflare Workers.
@@ -58,7 +59,7 @@ write-production-config.ts        # Generates environment.prod.ts from env vars 
 openspec/                         # OpenSpec specs + change proposals (see below)
 .github/workflows/                # test.yml, deploy-gh-page.yml,
                                   #   deploy-cloudflare-worker.yml, codeql.yml
-karma.conf.js  angular.json  eslint.config.js  TESTING.md  README.md
+vitest.config.mts  angular.json  eslint.config.js  TESTING.md  README.md
 ```
 
 ## Build / Dev / Test / Lint Commands
@@ -69,8 +70,8 @@ karma.conf.js  angular.json  eslint.config.js  TESTING.md  README.md
 | `npm run start_ssl` | Dev server over SSL |
 | `npm run build` | Runs `npm run config` then `ng build --configuration production` |
 | `npm run config` | Generates `src/environments/environment.prod.ts` via `write-production-config.ts` (ts-node) |
-| `npm test` | Interactive unit tests (`ng test`, Chrome) |
-| `npm run test:ci` | Headless single run with coverage + thresholds (`ChromeHeadlessNoSandbox`) |
+| `npm test` | Unit tests in watch mode (`ng test`, Vitest) |
+| `npm run test:ci` | Single run with coverage + thresholds (Vitest, jsdom) |
 | `npm run lint` | ESLint (`ng lint`) |
 | `npm run i18n:extract` | Extract translation strings into `src/assets/i18n/ja.json` |
 | `npm run worker_deploy` | Deploy the Cloudflare Worker via wrangler |
@@ -189,19 +190,17 @@ can be unit-tested in isolation. A static GPC signal is also served at
 
 ## Testing
 
-- **Stack**: Karma + Jasmine. Specs are colocated as `*.spec.ts`.
+- **Stack**: Vitest via `@angular/build:unit-test` in a `jsdom` environment.
+  Specs are colocated as `*.spec.ts`; global setup lives in `src/test-setup.ts`.
 - **Shared helpers** in `src/testing/`:
   - `angular.ts` — `translateTestingImports()`, `makeDialogServiceSpy()`, etc.
   - `fakes.ts` — hermetic doubles for browser globals/media (e.g. `FakeAudio`).
   - `fixtures.ts` — pure factory builders for domain models
     (`makeButton`, `makeButtonGroupInstance`, `makeBriefConfig`,
     `makeFullConfig`, `makeColor`, …).
-- **Headless / CI**: `npm run test:ci` runs once with coverage using the
-  `ChromeHeadlessNoSandbox` launcher (base `ChromeHeadless` + `--no-sandbox
-  --disable-gpu`). Karma resolves the browser binary from `CHROME_BIN`, so a
-  Chromium-only host works:
-  `CHROME_BIN=$(which chromium-browser) npm run test:ci`.
-- **Coverage gate** (`karma.conf.js`): **70%** global floor for
+- **Headless / CI**: `npm run test:ci` runs once with coverage; no browser
+  binary is needed.
+- **Coverage gate** (`vitest.config.mts`): **70%** global floor for
   statements/branches/functions/lines, plus stricter per-file overrides for
   behaviour-critical units (`context-menu.component`, `share.service`,
   `audio.service`, `config.service`, `upload.component`). The run fails if a
@@ -255,9 +254,16 @@ spec-driven development:
   `src/assets/configs` (and `main.json`) will be missing. That submodule has its
   own `AGENTS.md` with config-specific rules.
 - Never commit `src/environments/environment.prod.ts`; it is generated.
+- Dependency hygiene: `npm ci` must stay free of audit findings and install
+  warnings. `package.json` `overrides` pin `glob` for
+  `@vendure/ngx-translate-extract` (advisory fix) and `rolldown-plugin-dts` for
+  `@angular/build` (drops the deprecated `dts-resolver`; only the unused library
+  builder loads it). `allowScripts` explicitly denies the install scripts of
+  `esbuild`, `lmdb`, `msgpackr-extract` and `@parcel/watcher`: their prebuilt
+  binaries ship as optional dependencies, so the scripts are not needed. Drop an
+  override once upstream ships the fix.
 - Analytics is disabled under GPC and in non-production — verify the right code
   path when touching `analytics.bootstrap.ts`.
-- For headless tests on Chromium-only hosts, set `CHROME_BIN`.
 - Keep all in-code comments and documentation in **English**.
 - Run `npm run lint` and `npm run test:ci` before considering a change complete;
   do not lower the coverage thresholds.

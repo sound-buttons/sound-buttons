@@ -35,5 +35,5 @@ jobs:
         run: npm ci
 
       - name: Run headless tests with coverage
-        # Chrome is preinstalled on ubuntu-latest; the launcher adds --no-sandbox.
+        # Vitest runs in jsdom, so no browser is needed on the runner.
         run: npm run test:ci

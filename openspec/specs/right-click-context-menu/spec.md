@@ -37,10 +37,12 @@ menu.
 
 ### Requirement: Menu open/close animation
 
-The menu SHALL fade in and out using an Angular animation `trigger('menu')` that animates opacity
-between `0` and `1` over 250ms. The animation SHALL be driven by the in-repo `ContextMenuComponent`
-itself (bound through its own host `@menu` binding and `@menu.done` host listener), independent of any
-third-party menu base class.
+The menu SHALL fade in and out by animating opacity between `0` and `1` over 250ms using CSS on the
+`ContextMenuComponent` host (a fade-in keyframe animation on creation and an opacity transition when
+the `context-menu-exit` host class is applied), without depending on the deprecated
+`@angular/animations` package. The fade SHALL be driven by the in-repo `ContextMenuComponent` itself
+(its own host class binding and `transitionend` host listener), independent of any third-party menu
+base class.
 
 #### Scenario: Menu fade-in
 - **GIVEN** the context menu is opened
@@ -49,8 +51,14 @@ third-party menu base class.
 
 #### Scenario: Menu fade-out completion
 - **GIVEN** the context menu is closing
-- **WHEN** the `@menu.done` animation event fires
-- **THEN** the component's registered host listener SHALL handle the animation completion
+- **WHEN** the host's own opacity `transitionend` event fires
+- **THEN** the component SHALL dispose the hosting overlay exactly once, ignoring transitions that
+  bubble up from menu items or that animate other properties
+
+#### Scenario: Fade-out completion never reported
+- **GIVEN** the context menu is closing
+- **WHEN** no `transitionend` event arrives (for example because transitions are disabled)
+- **THEN** the component SHALL still dispose the hosting overlay shortly after the 250ms fade duration
 
 ### Requirement: Closing behaviour after actions
 

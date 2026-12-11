@@ -19,16 +19,18 @@ interface TestContext {
   selector: 'app-test-menu',
   template: `<div class="test-menu">{{ data.id }}</div>`,
   changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false,
 })
 class TestMenuComponent {
-  constructor(@Inject(CONTEXT_MENU_DATA) public data: TestContext) {}
+  constructor(
+    @Inject(CONTEXT_MENU_DATA)
+    public data: TestContext
+  ) {}
 }
 
 @Component({
   template: `<button type="button" [contextMenuTrigger]="menu" [menuContext]="ctx"></button>`,
   changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false,
+  imports: [OverlayModule, ContextMenuTriggerDirective],
 })
 class HostComponent {
   menu = TestMenuComponent;
@@ -54,8 +56,7 @@ describe('ContextMenuTriggerDirective', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [OverlayModule],
-      declarations: [HostComponent, TestMenuComponent, ContextMenuTriggerDirective],
+      imports: [HostComponent],
     });
     fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
@@ -73,7 +74,7 @@ describe('ContextMenuTriggerDirective', () => {
   // Scenario: Right-clicking opens the menu at the cursor and suppresses the native menu
   it('opens the menu in an overlay on right-click and calls preventDefault', () => {
     const notPrevented = rightClick();
-    expect(notPrevented).toBeFalse();
+    expect(notPrevented).toBe(false);
     expect(container.querySelector('.test-menu')).not.toBeNull();
   });
 

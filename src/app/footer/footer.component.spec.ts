@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EventEmitter } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -16,15 +17,17 @@ import {
 describe('FooterComponent', () => {
   let fixture: ComponentFixture<FooterComponent>;
   let component: FooterComponent;
-  let clickService: jasmine.SpyObj<ClickService>;
+  let clickService: MockedObject<ClickService>;
   let dialogService: DialogServiceSpy;
   let updateClicks: EventEmitter<number>;
 
   function setup(version = 'DEVELOP') {
     updateClicks = new EventEmitter<number>();
-    clickService = jasmine.createSpyObj<ClickService>('ClickService', ['GetClicks', 'StepClicks'], {
+    clickService = {
+      GetClicks: vi.fn().mockName('ClickService.GetClicks'),
+      StepClicks: vi.fn().mockName('ClickService.StepClicks'),
       UpdateClicks: updateClicks,
-    });
+    } as unknown as MockedObject<ClickService>;
     dialogService = makeDialogServiceSpy();
 
     TestBed.configureTestingModule({
@@ -82,12 +85,15 @@ describe('FooterComponent', () => {
     it('emits showModal with the AGPLv3 title, logo image, and translated content', () => {
       setup();
       fixture.detectChanges();
-      const emitSpy = spyOn(dialogService.showModal, 'emit');
+      const emitSpy = vi.spyOn(dialogService.showModal, 'emit').mockReturnValue(undefined);
 
       component.agplOnClick();
 
       expect(emitSpy).toHaveBeenCalledTimes(1);
-      const arg = emitSpy.calls.mostRecent().args[0] as { title: string; message: string };
+      const arg = vi.mocked(emitSpy).mock.lastCall![0] as {
+        title: string;
+        message: string;
+      };
       expect(arg.title).toBe('Why AGPLv3 License?');
       expect(arg.message).toContain('AGPLv3_Logo.svg');
       expect(arg.message).toContain('AGPLv3 content');

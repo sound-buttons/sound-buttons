@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Router, NavigationEnd } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -12,7 +13,7 @@ import { installGtagSpy } from '../testing/fakes';
 // Capabilities: internationalization (default lang + browser lang), privacy-and-analytics (page_view).
 describe('AppComponent', () => {
   let routerEvents: Subject<unknown>;
-  let gtag: jasmine.Spy;
+  let gtag: Mock;
 
   function setup(env: unknown = { version: 'abc1234' }) {
     routerEvents = new Subject();
@@ -54,9 +55,9 @@ describe('AppComponent', () => {
     routerEvents.next(new NavigationEnd(2, '/a', '/a')); // same url -> de-duped
     routerEvents.next(new NavigationEnd(3, '/b', '/b'));
 
-    const pageViews = gtag.calls
-      .allArgs()
-      .filter((args) => args[0] === 'event' && args[1] === 'page_view');
+    const pageViews = vi
+      .mocked(gtag)
+      .mock.calls.filter((args) => args[0] === 'event' && args[1] === 'page_view');
     expect(pageViews.length).toBe(2);
     expect(pageViews[0][2]).toEqual({ page_path: '/a' });
     expect(pageViews[1][2]).toEqual({ page_path: '/b' });

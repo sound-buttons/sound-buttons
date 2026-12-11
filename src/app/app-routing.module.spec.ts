@@ -14,14 +14,14 @@ describe('App route map', () => {
     expect(nameRoute.path).toBe(':name');
 
     const children = nameRoute.children ?? [];
-    expect(children).toContain(
-      jasmine.objectContaining({ path: '', component: ContainerComponent, pathMatch: 'full' })
+    expect(children).toContainEqual(
+      expect.objectContaining({ path: '', component: ContainerComponent, pathMatch: 'full' })
     );
-    expect(children).toContain(
-      jasmine.objectContaining({ path: 'upload', component: UploadComponent })
+    expect(children).toContainEqual(
+      expect.objectContaining({ path: 'upload', component: UploadComponent })
     );
-    expect(children).toContain(
-      jasmine.objectContaining({ path: ':id', component: ContainerComponent })
+    expect(children).toContainEqual(
+      expect.objectContaining({ path: ':id', component: ContainerComponent })
     );
   });
 
@@ -34,6 +34,6 @@ describe('App route map', () => {
     const hasRedirect = routes.some(
       (r) => 'redirectTo' in r || (r.children ?? []).some((c) => 'redirectTo' in c)
     );
-    expect(hasRedirect).toBeFalse();
+    expect(hasRedirect).toBe(false);
   });
 });
