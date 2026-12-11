@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["src/app/scroll-to-top-button/scroll-to-top-button.component.scss"],
+  "sourcesContent": ["button {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  z-index: 99;\n  border: none;\n  border-radius: 10px;\n  font-size: 18px;\n\n  width: 3rem;\n  height: 3rem;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n\n  background: color-mix(in srgb, currentColor 30%, rgba(255, 255, 255, 0.25));\n  color: var(--bs-primary);\n\n  visibility: hidden;\n  opacity: 0;\n  transition:\n    opacity 0.25s,\n    visibility 0.25s;\n}\n"],
+  "mappings": "AAAA,OACE,SAAA,MACA,OAAA,KACA,MAAA,KACA,QAAA,GACA,OAAA,KALF,cAME,KACA,UAAA,KAEA,MAAA,KACA,OAAA,KACA,QAAA,KACA,gBAAA,OACA,YAAA,OAEA,WAAA,UAAA,GAAA,IAAA,CAAA,aAAA,GAAA,CAAA,KAAA,GAAA,CAAA,GAAA,CAAA,GAAA,CAAA,MACA,MAAA,IAAA,cAEA,WAAA,OACA,QAAA,EACA,WACE,QAAA,IAAA,CAAA,WAAA",
+  "names": []
+}

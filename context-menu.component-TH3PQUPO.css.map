@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["src/app/sound-buttons/context-menu/context-menu.component.scss"],
+  "sourcesContent": ["// Fade the menu in on open and out on close; keep in sync with\n// ContextMenuComponent.FADE_DURATION_MS.\n$fade-duration: 250ms;\n\n:host {\n  display: block;\n  opacity: 1;\n  transition: opacity $fade-duration;\n  animation: context-menu-fade-in $fade-duration;\n}\n\n:host(.context-menu-exit) {\n  opacity: 0;\n}\n\n@keyframes context-menu-fade-in {\n  from {\n    opacity: 0;\n  }\n}\n"],
+  "mappings": "AAIA,MACE,QAAA,MACA,QAAA,EACA,WAAA,QAAA,KACA,UAAA,qBAAA,KAGF,MAAA,CAAA,mBACE,QAAA,EAGF,WAPE,qBAQA,GACE,QAAA",
+  "names": []
+}

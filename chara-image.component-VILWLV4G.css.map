@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["src/app/chara-image/chara-image.component.scss"],
+  "sourcesContent": [":host(app-chara-image) {\n  filter: drop-shadow(2px 6px 3px rgba(0, 0, 0, 0.4));\n  position: relative;\n  width: 100%;\n}\n\nimg {\n  max-height: 100%;\n  // max-width: 100%;\n  // height: 100%;\n  width: auto;\n  // width: 100%;\n  backface-visibility: hidden;\n\n  position: absolute;\n  top: 50%;\n  left: 50%;\n\n  will-change: transform;\n  transition: 1s cubic-bezier(0.455, 0.03, 0.515, 0.955);\n  transform: translate(-50%, -50%);\n\n  &.back {\n    transform: translate(-50%, -50%) rotateY(0.5turn);\n  }\n}\n"],
+  "mappings": "AAAA,MAAA,iBACE,OAAA,YAAA,IAAA,IAAA,IAAA,KAAA,CAAA,CAAA,CAAA,CAAA,CAAA,CAAA,KACA,SAAA,SACA,MAAA,KAGF,IACE,WAAA,KAGA,MAAA,KAEA,oBAAA,OAEA,SAAA,SACA,IAAA,IACA,KAAA,IAEA,YAAA,UACA,WAAA,GAAA,aAAA,IAAA,CAAA,GAAA,CAAA,IAAA,CAAA,MACA,UAAA,UAAA,IAAA,CAAA,MAEA,GAAA,CAAA,KACE,UAAA,UAAA,IAAA,CAAA,MAAA,QAAA",
+  "names": []
+}
